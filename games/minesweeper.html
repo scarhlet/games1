@@ -55,8 +55,8 @@ button{background:#3988ed;color:white;font-weight:bold}
 <div>
 <select id="level" onchange="start()">
  <option value="easy">초급 9×9 · 지뢰 10개</option>
- <option value="medium">중급 16×16 · 지뢰 40개</option>
- <option value="hard">고급 16×24 · 지뢰 99개</option>
+ <option value="medium">중급 13×11 · 지뢰 20개</option>
+ <option value="hard">고급 17×11 · 지뢰 40개</option>
 </select>
 </div>
 
@@ -105,9 +105,9 @@ function start(){
  if(mode==="easy"){
  rows=9;cols=9;total=10;
  }else if(mode==="medium"){
- rows=16;cols=16;total=40;
+ rows=13;cols=11;total=20;
  }else{
- rows=16;cols=24;total=99;
+ rows=17;cols=11;total=40;
  }
 
  cells=Array.from({length:rows},()=> 
