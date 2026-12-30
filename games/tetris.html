@@ -14,9 +14,24 @@ canvas{background:#090e19;border:3px solid #64748b;border-radius:5px;width:min(9
 button{border:0;border-radius:9px;padding:13px 18px;background:#3988ed;color:white;font-weight:bold;font-size:16px;margin:4px}
 .controls{max-width:340px;margin:12px auto}
 .controls button{min-width:65px}
+.home-btn {
+  background: #16a34a;
+  color: white;
+  border: none;
+  border-radius: 10px;
+  padding: 12px 18px;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+  margin: 10px;
+}
 </style>
 </head>
 <body>
+<button class="home-btn"
+ onclick="location.href='../index.html'">
+ 🏠 첫 화면으로 돌아가기
+</button>
 <h1>🧱 테트리스</h1>
 <div class="info">
 <div>점수 <b id="score">0</b></div>
