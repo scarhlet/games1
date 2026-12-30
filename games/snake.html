@@ -13,9 +13,24 @@ canvas{width:min(90vw,400px);height:auto;background:#101c29;border:3px solid #64
 button{background:#3988ed;color:white;border:0;border-radius:9px;padding:14px 20px;margin:5px;font-size:18px;font-weight:bold}
 .pad{max-width:220px;margin:15px auto}
 .pad div{display:flex;justify-content:center}
+.home-btn {
+  background: #16a34a;
+  color: white;
+  border: none;
+  border-radius: 10px;
+  padding: 12px 18px;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+  margin: 10px;
+}
 </style>
 </head>
 <body>
+<button class="home-btn"
+ onclick="location.href='../index.html'">
+ 🏠 첫 화면으로 돌아가기
+</button>
 <h1>🐍 스네이크</h1>
 <div class="info">
 점수: <b id="score">0</b> |
