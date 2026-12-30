@@ -53,8 +53,8 @@ const message=document.getElementById("message");
 function start(){
  const mode=document.getElementById("level").value;
  if(mode==="easy"){rows=9;cols=9;total=10;}
- else if(mode==="medium"){rows=16;cols=11;total=20;}
- else{rows=21;cols=11;total=40;}
+ else if(mode==="medium"){rows=14;cols=11;total=20;}
+ else{rows=19;cols=11;total=40;}
 
  cells=Array.from({length:rows},()=>Array.from({length:cols},()=>({
  mine:false,open:false,flag:false,count:0
