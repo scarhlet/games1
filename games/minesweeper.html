@@ -25,9 +25,24 @@ select{background:#334155;color:white}
 .cell.flag{background:#b45309}
 .info{margin:12px}
 #message{min-height:25px;font-weight:bold}
+.home-btn {
+  background: #16a34a;
+  color: white;
+  border: none;
+  border-radius: 10px;
+  padding: 12px 18px;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+  margin: 10px;
+}
 </style>
 </head>
 <body>
+<button class="home-btn"
+ onclick="location.href='../index.html'">
+ 🏠 첫 화면으로 돌아가기
+</button>
 <h1>💣 지뢰찾기</h1>
 <div>
 <select id="level" onchange="start()">
