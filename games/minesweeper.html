@@ -1,0 +1,166 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>지뢰찾기</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#172033;color:white;text-align:center;font-family:Arial;padding:15px}
+button,select{border:0;border-radius:8px;padding:10px 13px;margin:4px;font-size:15px}
+button{background:#3988ed;color:white;font-weight:bold}
+select{background:#334155;color:white}
+#board{display:grid;gap:3px;margin:18px auto;justify-content:center}
+.cell{
+ width:min(8.3vw,38px);height:min(8.3vw,38px);
+ max-width:38px;max-height:38px;
+ background:#64748b;color:white;
+ border-radius:4px;font-size:17px;font-weight:bold;
+ display:flex;align-items:center;justify-content:center;
+ border:0;padding:0;margin:0;
+}
+.cell.open{background:#dce4ed;color:#172033}
+.cell.mine{background:#ef4444}
+.cell.flag{background:#b45309}
+.info{margin:12px}
+#message{min-height:25px;font-weight:bold}
+</style>
+</head>
+<body>
+<h1>💣 지뢰찾기</h1>
+<div>
+<select id="level" onchange="start()">
+<option value="easy">초급 9×9 · 지뢰 10개</option>
+<option value="medium">중급 16×16 · 지뢰 40개</option>
+<option value="hard">고급 16×24 · 지뢰 99개</option>
+</select>
+</div>
+<div class="info">
+지뢰: <b id="mines">10</b> |
+깃발: <b id="flags">0</b>
+</div>
+<button onclick="flagMode=!flagMode;this.textContent=flagMode?'🚩 깃발 모드 ON':'🚩 깃발 모드 OFF'">🚩 깃발 모드 OFF</button>
+<button onclick="start()">새 게임</button>
+<div id="board"></div>
+<div id="message">칸을 눌러 게임을 시작하세요.</div>
+<script>
+let rows,cols,total,cells,started,ended,flagMode=false,flags;
+
+const board=document.getElementById("board");
+const message=document.getElementById("message");
+
+function start(){
+ const mode=document.getElementById("level").value;
+ if(mode==="easy"){rows=9;cols=9;total=10;}
+ else if(mode==="medium"){rows=16;cols=16;total=40;}
+ else{rows=16;cols=24;total=99;}
+
+ cells=Array.from({length:rows},()=>Array.from({length:cols},()=>({
+ mine:false,open:false,flag:false,count:0
+ })));
+ started=false;ended=false;flags=0;
+ flagMode=false;
+ document.querySelector("button").textContent="🚩 깃발 모드 OFF";
+ document.getElementById("mines").textContent=total;
+ updateFlags();
+ message.textContent="안전한 칸을 선택하세요.";
+ board.style.gridTemplateColumns=`repeat(${cols},min(8.3vw,38px))`;
+ render();
+}
+
+function neighbors(r,c){
+ let result=[];
+ for(let dr=-1;dr<=1;dr++)
+ for(let dc=-1;dc<=1;dc++){
+ if(!dr&&!dc)continue;
+ let y=r+dr,x=c+dc;
+ if(y>=0&&y<rows&&x>=0&&x<cols)result.push([y,x]);
+ }
+ return result;
+}
+function setup(firstR,firstC){
+ let safe=new Set([firstR+","+firstC]);
+ neighbors(firstR,firstC).forEach(([r,c])=>safe.add(r+","+c));
+ let positions=[];
+ for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+ if(!safe.has(r+","+c))positions.push([r,c]);
+ }
+ for(let i=positions.length-1;i>0;i--){
+ let j=Math.floor(Math.random()*(i+1));
+ [positions[i],positions[j]]=[positions[j],positions[i]];
+ }
+ positions.slice(0,total).forEach(([r,c])=>cells[r][c].mine=true);
+
+ for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+ cells[r][c].count=neighbors(r,c).filter(([y,x])=>cells[y][x].mine).length;
+ }
+ started=true;
+}
+function openCell(r,c){
+ if(ended||cells[r][c].open||cells[r][c].flag)return;
+ if(!started)setup(r,c);
+ let cell=cells[r][c];
+ cell.open=true;
+ if(cell.mine){lose();return;}
+ if(cell.count===0){
+ neighbors(r,c).forEach(([y,x])=>openCell(y,x));
+ }
+ checkWin();
+ render();
+}
+function lose(){
+ ended=true;
+ cells.forEach(row=>row.forEach(cell=>{if(cell.mine)cell.open=true;}));
+ message.textContent="💥 지뢰를 밟았습니다! 다시 도전하세요.";
+ render();
+}
+function checkWin(){
+ let opened=0;
+ cells.forEach(row=>row.forEach(c=>{if(c.open&&!c.mine)opened++;}));
+ if(opened===rows*cols-total){
+ ended=true;
+ message.textContent="🎉 성공! 모든 안전한 칸을 열었습니다!";
+ }
+}
+function toggleFlag(r,c){
+ if(ended||cells[r][c].open)return;
+ let cell=cells[r][c];
+ if(cell.flag){cell.flag=false;flags--;}
+ else if(flags<total){cell.flag=true;flags++;}
+ updateFlags();render();
+}
+function updateFlags(){
+ document.getElementById("flags").textContent=flags;
+}
+function render(){
+ board.innerHTML="";
+ for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+ let cell=cells[r][c];
+ let b=document.createElement("button");
+ b.className="cell";
+ if(cell.open){
+ b.classList.add("open");
+ if(cell.mine){b.textContent="💣";b.classList.add("mine");}
+ else if(cell.count){b.textContent=cell.count;b.style.color=({
+ 1:"#2563eb",2:"#16a34a",3:"#dc2626",
+ 4:"#7c3aed",5:"#92400e",6:"#0891b2",
+ 7:"#111827",8:"#64748b"
+ })[cell.count];}
+ }else if(cell.flag){
+ b.textContent="🚩";b.classList.add("flag");
+ }
+ b.addEventListener("click",()=>{
+ if(flagMode)toggleFlag(r,c);
+ else openCell(r,c);
+ });
+ b.addEventListener("contextmenu",e=>{
+ e.preventDefault();toggleFlag(r,c);
+ });
+ board.appendChild(b);
+ }
+}
+start();
+</script>
+</body>
+</html>

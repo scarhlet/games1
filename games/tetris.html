@@ -1,0 +1,163 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>테트리스</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#172033;color:white;font-family:Arial;text-align:center;padding:15px}
+h1{margin:10px}
+.info{display:flex;justify-content:center;gap:25px;margin:15px}
+canvas{background:#090e19;border:3px solid #64748b;border-radius:5px;width:min(90vw,300px);height:auto}
+button{border:0;border-radius:9px;padding:13px 18px;background:#3988ed;color:white;font-weight:bold;font-size:16px;margin:4px}
+.controls{max-width:340px;margin:12px auto}
+.controls button{min-width:65px}
+</style>
+</head>
+<body>
+<h1>🧱 테트리스</h1>
+<div class="info">
+<div>점수 <b id="score">0</b></div>
+<div>레벨 <b id="level">1</b></div>
+<div>줄 <b id="lines">0</b></div>
+</div>
+<canvas id="game" width="300" height="600"></canvas>
+<div class="controls">
+<div><button onclick="rotate()">↻ 회전</button></div>
+<div>
+<button onclick="move(-1)">◀</button>
+<button onclick="drop()">▼</button>
+<button onclick="move(1)">▶</button>
+</div>
+<button onclick="start()">새 게임</button>
+</div>
+<p id="message">게임 시작을 눌러주세요.</p>
+
+<script>
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+const W=10,H=20,S=30;
+const colors=["#000","#38bdf8","#2563eb","#f97316","#eab308","#22c55e","#a855f7","#ef4444"];
+const shapes=[
+[[1,1,1,1]],
+[[1,0,0],[1,1,1]],
+[[0,0,1],[1,1,1]],
+[[1,1],[1,1]],
+[[0,1,1],[1,1,0]],
+[[0,1,0],[1,1,1]],
+[[1,1,0],[0,1,1]]
+];
+let board,piece,score,lines,level,over,timer,last,started;
+
+function createPiece(){
+ let id=Math.floor(Math.random()*7);
+ return {shape:shapes[id].map(r=>r.slice()),x:3,y:0,color:id+1};
+}
+function start(){
+ board=Array.from({length:H},()=>Array(W).fill(0));
+ score=0;lines=0;level=1;over=false;started=true;
+ piece=createPiece();
+ last=performance.now();
+ document.getElementById("message").textContent="게임 진행 중!";
+ update();draw();
+}
+function valid(p){
+ for(let y=0;y<p.shape.length;y++)
+ for(let x=0;x<p.shape[y].length;x++)
+ if(p.shape[y][x]){
+ let nx=p.x+x,ny=p.y+y;
+ if(nx<0||nx>=W||ny>=H||(ny>=0&&board[ny][nx]))return false;
+ }
+ return true;
+}
+function move(dx){
+ if(!started||over)return;
+ let p={...piece,x:piece.x+dx};
+ if(valid(p))piece=p;
+ draw();
+}
+function rotate(){
+ if(!started||over)return;
+ let old=piece.shape;
+ let rotated=old[0].map((_,i)=>old.map(r=>r[i]).reverse());
+ let p={...piece,shape:rotated};
+ for(let kick of [0,-1,1,-2,2]){
+ p.x=piece.x+kick;
+ if(valid(p)){piece=p;break;}
+ }
+ draw();
+}
+function lock(){
+ piece.shape.forEach((r,y)=>r.forEach((v,x)=>{
+ if(v&&piece.y+y>=0)board[piece.y+y][piece.x+x]=piece.color;
+ }));
+ let cleared=0;
+ for(let y=H-1;y>=0;y--){
+ if(board[y].every(v=>v)){
+ board.splice(y,1);
+ board.unshift(Array(W).fill(0));
+ cleared++;y++;
+ }
+ }
+ if(cleared){
+ lines+=cleared;
+ score+=[0,100,300,500,800][cleared]*level;
+ level=Math.floor(lines/10)+1;
+ }
+ piece=createPiece();
+ if(!valid(piece)){
+ over=true;
+ document.getElementById("message").textContent="게임 종료! 점수: "+score;
+ }
+ update();
+}
+function drop(){
+ if(!started||over)return;
+ let p={...piece,y:piece.y+1};
+ if(valid(p))piece=p;
+ else lock();
+ draw();
+}
+function update(){
+ document.getElementById("score").textContent=score;
+ document.getElementById("lines").textContent=lines;
+ document.getElementById("level").textContent=level;
+}
+function draw(){
+ ctx.clearRect(0,0,300,600);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+ if(board[y][x])cell(x,y,colors[board[y][x]]);
+ }
+ if(piece){
+ piece.shape.forEach((r,y)=>r.forEach((v,x)=>{
+ if(v)cell(piece.x+x,piece.y+y,colors[piece.color]);
+ }));
+ }
+}
+function cell(x,y,color){
+ ctx.fillStyle=color;
+ ctx.fillRect(x*S+1,y*S+1,S-2,S-2);
+ ctx.strokeStyle="#ffffff55";
+ ctx.strokeRect(x*S+1,y*S+1,S-2,S-2);
+}
+document.addEventListener("keydown",e=>{
+ if(["ArrowLeft","ArrowRight","ArrowDown","ArrowUp"," "].includes(e.key))e.preventDefault();
+ if(e.key==="ArrowLeft")move(-1);
+ if(e.key==="ArrowRight")move(1);
+ if(e.key==="ArrowDown")drop();
+ if(e.key==="ArrowUp")rotate();
+ if(e.key===" ")while(started&&!over){let old=piece.y;drop();if(piece.y===old)break;}
+});
+function loop(t){
+ if(started&&!over&&t-last>Math.max(100,700-(level-1)*55)){
+ drop();last=t;
+ }
+ requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+start();
+</script>
+</body>
+</html>
