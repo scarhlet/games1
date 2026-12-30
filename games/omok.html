@@ -1,0 +1,446 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>오목 - 컴퓨터 대전</title>
+<style>
+* { box-sizing:border-box; }
+body {
+  margin:0; padding:20px 10px;
+  background:#202735; color:white;
+  font-family:Arial,sans-serif; text-align:center;
+}
+h1 { margin:10px 0 18px; }
+.game { max-width:620px; margin:auto; }
+.status {
+  background:#354256; padding:14px;
+  border-radius:12px; margin-bottom:15px;
+  font-size:18px; font-weight:bold;
+}
+.board-wrap {
+  width:100%; max-width:570px; margin:auto;
+  background:#d9a451; padding:8px;
+  border-radius:8px;
+}
+canvas { width:100%; display:block; cursor:pointer; touch-action:manipulation; }
+.buttons {
+  display:flex; gap:9px; justify-content:center;
+  margin-top:17px; flex-wrap:wrap;
+}
+button {
+  border:0; border-radius:9px;
+  padding:13px 20px; font-size:15px;
+  font-weight:bold; cursor:pointer;
+  color:white; background:#4e9cff;
+}
+.reset { background:#e05252; }
+.undo { background:#69788c; }
+.info { color:#c7d0df; font-size:13px; margin-top:17px; }
+</style>
+</head>
+<body>
+
+<div class="game">
+<h1>⚫ 오목 컴퓨터 대전 ⚪</h1>
+
+<div class="status" id="status">⚫ 내 차례입니다</div>
+
+<div class="board-wrap">
+<canvas id="board" width="570" height="570"></canvas>
+</div>
+
+<div class="buttons">
+<button class="undo" onclick="undo()">↩ 무르기</button>
+<button class="reset" onclick="reset()">🔄 다시 시작</button>
+</div>
+
+<div class="info">
+⚫ 흑돌 : 나 &nbsp; | &nbsp; ⚪ 백돌 : 컴퓨터<br><br>
+5개를 먼저 연결하면 승리합니다.
+</div>
+</div>
+
+<script>
+const canvas = document.getElementById("board");
+const ctx = canvas.getContext("2d");
+const statusText = document.getElementById("status");
+
+const SIZE = 15;
+const GAP = 36;
+const START = 33;
+
+let board = [];
+let turn = 1;
+let history = [];
+let gameOver = false;
+let thinking = false;
+
+// 게임 초기화
+function init() {
+  board = Array.from(
+    {length:SIZE},
+    () => Array(SIZE).fill(0)
+  );
+  turn = 1;
+  history = [];
+  gameOver = false;
+  thinking = false;
+  updateStatus();
+  draw();
+}
+
+// 바둑판
+function draw() {
+  ctx.clearRect(0,0,570,570);
+  ctx.fillStyle = "#e9bd76";
+  ctx.fillRect(0,0,570,570);
+
+  ctx.strokeStyle = "#65451f";
+  ctx.lineWidth = 1;
+
+  for(let i=0;i<SIZE;i++) {
+    let p=START+i*GAP;
+    ctx.beginPath();
+    ctx.moveTo(START,p);
+    ctx.lineTo(START+14*GAP,p);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(p,START);
+    ctx.lineTo(p,START+14*GAP);
+    ctx.stroke();
+  }
+
+  [3,7,11].forEach(x=>{
+    [3,7,11].forEach(y=>{
+      ctx.beginPath();
+      ctx.arc(START+x*GAP,START+y*GAP,4,0,Math.PI*2);
+      ctx.fillStyle="#65451f";
+      ctx.fill();
+    });
+  });
+
+  for(let y=0;y<SIZE;y++) {
+    for(let x=0;x<SIZE;x++) {
+      if(board[y][x]) drawStone(x,y,board[y][x]);
+    }
+  }
+
+  if(history.length) {
+    let last=history[history.length-1];
+    ctx.strokeStyle="#ff3333";
+    ctx.lineWidth=2;
+    ctx.strokeRect(
+      START+last.x*GAP-5,
+      START+last.y*GAP-5,
+      10,10
+    );
+  }
+}
+
+function drawStone(x,y,color) {
+  let px=START+x*GAP;
+  let py=START+y*GAP;
+
+  let gradient=ctx.createRadialGradient(
+    px-6,py-7,2,px,py,15
+  );
+
+  if(color===1) {
+    gradient.addColorStop(0,"#777");
+    gradient.addColorStop(1,"#050505");
+  } else {
+    gradient.addColorStop(0,"#fff");
+    gradient.addColorStop(1,"#c5c5c5");
+  }
+
+  ctx.beginPath();
+  ctx.arc(px,py,15,0,Math.PI*2);
+  ctx.fillStyle=gradient;
+  ctx.fill();
+
+  ctx.strokeStyle=color===1?"#111":"#999";
+  ctx.lineWidth=1;
+  ctx.stroke();
+}
+
+// 승리 판정
+function checkWin(x,y,color) {
+  const directions=[
+    [1,0],[0,1],[1,1],[1,-1]
+  ];
+
+  for(const [dx,dy] of directions) {
+    let count=1;
+
+    for(const sign of [-1,1]) {
+      let nx=x+dx*sign;
+      let ny=y+dy*sign;
+
+      while(
+        nx>=0&&nx<SIZE&&
+        ny>=0&&ny<SIZE&&
+        board[ny][nx]===color
+      ) {
+        count++;
+        nx+=dx*sign;
+        ny+=dy*sign;
+      }
+    }
+
+    if(count>=5) return true;
+  }
+  return false;
+}
+
+// 연속된 돌의 수
+function countDirection(x,y,dx,dy,color) {
+  let count=0;
+  let nx=x+dx;
+  let ny=y+dy;
+
+  while(
+    nx>=0&&nx<SIZE&&ny>=0&&ny<SIZE&&
+    board[ny][nx]===color
+  ) {
+    count++;
+    nx+=dx;
+    ny+=dy;
+  }
+
+  let open=(
+    nx>=0&&nx<SIZE&&ny>=0&&ny<SIZE&&
+    board[ny][nx]===0
+  )?1:0;
+
+  nx=x-dx;
+  ny=y-dy;
+
+  while(
+    nx>=0&&nx<SIZE&&ny>=0&&ny<SIZE&&
+    board[ny][nx]===color
+  ) {
+    count++;
+    nx-=dx;
+    ny-=dy;
+  }
+
+  if(
+    nx>=0&&nx<SIZE&&ny>=0&&ny<SIZE&&
+    board[ny][nx]===0
+  ) open++;
+
+  return {count:count+1,open};
+}
+
+// 공격 형태 점수
+function patternScore(x,y,color) {
+  const dirs=[
+    [1,0],[0,1],[1,1],[1,-1]
+  ];
+
+  let score=0;
+
+  for(const [dx,dy] of dirs) {
+    const p=countDirection(x,y,dx,dy,color);
+    const n=p.count;
+    const o=p.open;
+
+    if(n>=5) score+=1000000;
+    else if(n===4&&o===2) score+=100000;
+    else if(n===4&&o===1) score+=15000;
+    else if(n===3&&o===2) score+=8000;
+    else if(n===3&&o===1) score+=1000;
+    else if(n===2&&o===2) score+=500;
+    else if(n===2&&o===1) score+=100;
+    else score+=n*10;
+  }
+
+  return score;
+}
+
+// 후보 위치 선정
+function getCandidates() {
+  const result=[];
+
+  for(let y=0;y<SIZE;y++) {
+    for(let x=0;x<SIZE;x++) {
+      if(board[y][x]!==0) continue;
+
+      let near=false;
+
+      for(let dy=-2;dy<=2;dy++) {
+        for(let dx=-2;dx<=2;dx++) {
+          let nx=x+dx,ny=y+dy;
+
+          if(
+            nx>=0&&nx<SIZE&&
+            ny>=0&&ny<SIZE&&
+            board[ny][nx]!==0
+          ) near=true;
+        }
+      }
+
+      if(near) result.push({x,y});
+    }
+  }
+
+  if(result.length===0) result.push({x:7,y:7});
+  return result;
+}
+
+// 컴퓨터 AI
+function computerMove() {
+  if(gameOver||turn!==2) return;
+
+  thinking=true;
+  statusText.textContent="🤖 컴퓨터가 생각 중입니다...";
+
+  setTimeout(()=>{
+    if(gameOver) return;
+
+    const candidates=getCandidates();
+    let best=null;
+    let bestScore=-Infinity;
+
+    for(const pos of candidates) {
+      const {x,y}=pos;
+
+      // 컴퓨터가 이길 수 있는 자리
+      board[y][x]=2;
+      let attack=patternScore(x,y,2);
+      const win=checkWin(x,y,2);
+
+      // 사람의 위협을 막는 점수
+      board[y][x]=1;
+      let defense=patternScore(x,y,1);
+
+      board[y][x]=0;
+
+      let center=14-(
+        Math.abs(x-7)+Math.abs(y-7)
+      );
+
+      // 공격을 우선하되 상대의 위협도 강하게 방어
+      let score=attack*1.1+defense*1.05+center;
+
+      if(win) score+=100000000;
+
+      // 동점일 때 약간의 다양성
+      score+=Math.random()*0.1;
+
+      if(score>bestScore) {
+        bestScore=score;
+        best=pos;
+      }
+    }
+
+    if(best) {
+      place(best.x,best.y,2);
+    }
+
+    thinking=false;
+
+  },450);
+}
+
+// 돌 놓기
+function place(x,y,color) {
+  if(board[y][x]!==0||gameOver) return;
+
+  board[y][x]=color;
+  history.push({x,y,color});
+
+  draw();
+
+  if(checkWin(x,y,color)) {
+    gameOver=true;
+    statusText.textContent=
+      color===1
+      ?"🎉 축하합니다! 당신의 승리!"
+      :"🤖 컴퓨터가 승리했습니다!";
+    return;
+  }
+
+  if(history.length===SIZE*SIZE) {
+    gameOver=true;
+    statusText.textContent="무승부입니다!";
+    return;
+  }
+
+  turn=color===1?2:1;
+
+  updateStatus();
+
+  if(turn===2) computerMove();
+}
+
+// 사람 차례
+canvas.addEventListener("click",e=>{
+  if(gameOver||thinking||turn!==1) return;
+
+  const rect=canvas.getBoundingClientRect();
+
+  const x=Math.round(
+    ((e.clientX-rect.left)*570/rect.width-START)/GAP
+  );
+
+  const y=Math.round(
+    ((e.clientY-rect.top)*570/rect.height-START)/GAP
+  );
+
+  if(
+    x<0||x>=SIZE||
+    y<0||y>=SIZE||
+    board[y][x]!==0
+  ) return;
+
+  place(x,y,1);
+});
+
+// 무르기: 사람과 컴퓨터의 한 턴을 함께 취소
+function undo() {
+  if(thinking) return;
+  if(history.length===0) return;
+
+  if(gameOver) gameOver=false;
+
+  // 컴퓨터가 둔 돌 취소
+  if(history[history.length-1].color===2) {
+    let last=history.pop();
+    board[last.y][last.x]=0;
+  }
+
+  // 사람의 돌도 취소
+  if(history.length>0&&history[history.length-1].color===1) {
+    let last=history.pop();
+    board[last.y][last.x]=0;
+  }
+
+  turn=1;
+  gameOver=false;
+  thinking=false;
+
+  updateStatus();
+  draw();
+}
+
+// 상태 표시
+function updateStatus() {
+  statusText.textContent=
+    turn===1
+    ?"⚫ 내 차례입니다"
+    :"🤖 컴퓨터 차례입니다";
+}
+
+// 재시작
+function reset() {
+  if(confirm("새 게임을 시작할까요?")) init();
+}
+
+init();
+</script>
+</body>
+</html>
