@@ -1,0 +1,255 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>오셀로 게임</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#172033;color:white;font-family:Arial,sans-serif;text-align:center;padding:15px}
+h1{margin:12px}
+.panel{display:flex;justify-content:center;gap:25px;margin:15px;font-size:18px}
+.board{display:grid;grid-template-columns:repeat(8,1fr);width:min(94vw,480px);margin:15px auto;background:#075b37;border:5px solid #754c24;gap:2px;padding:3px;border-radius:5px}
+.cell{aspect-ratio:1;background:#13804b;display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer}
+.cell:active{background:#229b60}
+.stone{width:82%;height:82%;border-radius:50%;box-shadow:2px 3px 5px #0008}
+.black{background:radial-gradient(circle at 30% 25%,#555,#050505 70%)}
+.white{background:radial-gradient(circle at 30% 25%,#fff,#cbd5e1 80%)}
+.hint{width:22%;height:22%;background:#a7f3d0;border-radius:50%}
+button,select{padding:12px 16px;margin:5px;border:0;border-radius:8px;font-size:15px}
+button{background:#3988ed;color:white;font-weight:bold}
+select{background:#334155;color:white}
+#message{min-height:30px;font-weight:bold;margin:15px}
+</style>
+</head>
+<body>
+<h1>⚫ 오셀로 ⚪</h1>
+
+<div class="panel">
+<div>⚫ 흑돌 <b id="blackScore">2</b></div>
+<div>⚪ 백돌 <b id="whiteScore">2</b></div>
+</div>
+
+<div>
+<select id="difficulty">
+<option value="1">쉬움</option>
+<option value="2" selected>보통</option>
+<option value="3">어려움</option>
+</select>
+<button onclick="start()">새 게임</button>
+</div>
+
+<div class="board" id="board"></div>
+<div id="message">당신은 흑돌입니다. 먼저 두세요.</div>
+<p>사용자: ⚫ 흑돌 / 컴퓨터: ⚪ 백돌</p>
+
+<script>
+const SIZE=8;
+const boardEl=document.getElementById("board");
+let board,turn,playing,thinking=false;
+const directions=[
+[-1,-1],[-1,0],[-1,1],[0,-1],
+[0,1],[1,-1],[1,0],[1,1]
+];
+
+function start(){
+ board=Array.from({length:8},()=>Array(8).fill(0));
+ board[3][3]=-1;
+ board[3][4]=1;
+ board[4][3]=1;
+ board[4][4]=-1;
+ turn=1;
+ playing=true;
+ thinking=false;
+ message("당신의 차례입니다.");
+ render();
+}
+
+function message(s){
+ document.getElementById("message").textContent=s;
+}
+
+function inside(r,c){
+ return r>=0&&r<8&&c>=0&&c<8;
+}
+
+function flips(r,c,player,b=board){
+ if(b[r][c]!==0)return [];
+ let result=[];
+ for(const [dr,dc] of directions){
+ let line=[];
+ let y=r+dr,x=c+dc;
+ while(inside(y,x)&&b[y][x]===-player){
+ line.push([y,x]);
+ y+=dr;x+=dc;
+ }
+ if(line.length&&inside(y,x)&&b[y][x]===player){
+ result.push(...line);
+ }
+ }
+ return result;
+}
+
+function moves(player,b=board){
+ let list=[];
+ for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+ let f=flips(r,c,player,b);
+ if(f.length)list.push({r,c,f});
+ }
+ return list;
+}
+
+function place(r,c,player,b=board){
+ let f=flips(r,c,player,b);
+ if(!f.length)return false;
+ b[r][c]=player;
+ f.forEach(([y,x])=>b[y][x]=player);
+ return true;
+}
+
+function score(){
+ let black=0,white=0;
+ board.flat().forEach(v=>{
+ if(v===1)black++;
+ if(v===-1)white++;
+ });
+ document.getElementById("blackScore").textContent=black;
+ document.getElementById("whiteScore").textContent=white;
+ return {black,white};
+}
+
+function render(){
+ boardEl.innerHTML="";
+ let legal=turn===1&&!thinking&&playing?moves(1):[];
+ for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+ let cell=document.createElement("div");
+ cell.className="cell";
+ if(board[r][c]!==0){
+ let stone=document.createElement("div");
+ stone.className="stone "+(board[r][c]===1?"black":"white");
+ cell.appendChild(stone);
+ }else if(legal.some(m=>m.r===r&&m.c===c)){
+ let hint=document.createElement("div");
+ hint.className="hint";
+ cell.appendChild(hint);
+ }
+ cell.addEventListener("click",()=>humanMove(r,c));
+ boardEl.appendChild(cell);
+ }
+ score();
+}
+
+function humanMove(r,c){
+ if(!playing||thinking||turn!==1)return;
+ if(!place(r,c,1)){
+ message("그 위치에는 둘 수 없습니다.");
+ return;
+ }
+ turn=-1;
+ render();
+ message("컴퓨터가 생각하고 있습니다...");
+ setTimeout(computerTurn,350);
+}
+
+function evaluate(b){
+ const weights=[
+ [100,-20,10,5,5,10,-20,100],
+ [-20,-50,-2,-2,-2,-2,-50,-20],
+ [10,-2,5,1,1,5,-2,10],
+ [5,-2,1,1,1,1,-2,5],
+ [5,-2,1,1,1,1,-2,5],
+ [10,-2,5,1,1,5,-2,10],
+ [-20,-50,-2,-2,-2,-2,-50,-20],
+ [100,-20,10,5,5,10,-20,100]
+ ];
+ let value=0;
+ for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+ if(b[r][c]===-1)value+=weights[r][c];
+ if(b[r][c]===1)value-=weights[r][c];
+ }
+ return value;
+}
+
+function clone(b){return b.map(row=>row.slice());}
+
+function minimax(b,player,depth,alpha,beta){
+ let possible=moves(player,b);
+ if(depth===0||(!possible.length&&!moves(-player,b).length)){
+ let value=evaluate(b);
+ let black=b.flat().filter(x=>x===1).length;
+ let white=b.flat().filter(x=>x===-1).length;
+ if(!possible.length&&!moves(-player,b).length)
+ value+=(white-black)*100;
+ return value;
+ }
+ if(!possible.length)return minimax(b,-player,depth-1,alpha,beta);
+
+ if(player===-1){
+ let best=-Infinity;
+ for(const m of possible){
+ let next=clone(b);place(m.r,m.c,player,next);
+ best=Math.max(best,minimax(next,-player,depth-1,alpha,beta));
+ alpha=Math.max(alpha,best);
+ if(beta<=alpha)break;
+ }
+ return best;
+ }else{
+ let best=Infinity;
+ for(const m of possible){
+ let next=clone(b);place(m.r,m.c,player,next);
+ best=Math.min(best,minimax(next,-player,depth-1,alpha,beta));
+ beta=Math.min(beta,best);
+ if(beta<=alpha)break;
+ }
+ return best;
+ }
+}
+
+function computerTurn(){
+ if(!playing)return;
+ let possible=moves(-1);
+ if(!possible.length){
+ if(!moves(1).length){finish();return;}
+ turn=1;
+ message("컴퓨터는 둘 곳이 없습니다. 다시 당신 차례입니다.");
+ render();
+ return;
+ }
+
+ let depth=Number(document.getElementById("difficulty").value);
+ let best=-Infinity,choice=possible[0];
+ for(const m of possible){
+ let next=clone(board);
+ place(m.r,m.c,-1,next);
+ let value=minimax(next,1,depth*2-1,-Infinity,Infinity);
+ if(value>best){best=value;choice=m;}
+ }
+ place(choice.r,choice.c,-1);
+ turn=1;
+
+ if(!moves(1).length){
+ if(!moves(-1).length){finish();return;}
+ turn=-1;
+ render();
+ message("당신은 둘 곳이 없습니다. 컴퓨터가 한 번 더 둡니다.");
+ setTimeout(computerTurn,350);
+ return;
+ }
+ render();
+ message("당신의 차례입니다.");
+}
+
+function finish(){
+ playing=false;
+ render();
+ let s=score();
+ if(s.black>s.white)message("🎉 승리! 흑돌 "+s.black+" : "+s.white);
+ else if(s.black<s.white)message("컴퓨터 승리! 흑돌 "+s.black+" : "+s.white);
+ else message("무승부! "+s.black+" : "+s.white);
+}
+
+start();
+</script>
+</body>
+</html>
