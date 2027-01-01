@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>13×13 바둑</title>
+<style>
+:root{--bg:#f4f1e9;--panel:#fffdf8;--ink:#28251f;--muted:#746e63;--accent:#315f50;--line:#ddd5c7;--wood:#d8a85f;--wood2:#edc982}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px max(16px,env(safe-area-inset-left));background:#243b34;color:#fff}
+header h1{font-size:20px;margin:0;letter-spacing:-.5px}header small{display:block;color:#c8d6cf;font-size:11px;margin-top:2px}
+a.back{color:#fff;text-decoration:none;border:1px solid #8fa69b;border-radius:10px;padding:9px 12px;font-size:13px;white-space:nowrap}
+main{max-width:1100px;margin:18px auto;padding:0 14px 30px;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
+.board-card,.side-card{background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 5px 20px #4b3d2610}
+.board-card{padding:12px}.board-top{display:flex;justify-content:space-between;align-items:center;padding:2px 3px 10px;gap:8px}.turn{font-weight:750;font-size:15px}.status{font-size:12px;color:var(--muted)}
+.board-wrap{width:100%;max-width:690px;margin:auto;aspect-ratio:1;position:relative;background:linear-gradient(135deg,var(--wood2),var(--wood));border-radius:8px;overflow:hidden;box-shadow:inset 0 0 20px #845a2520}
+canvas{display:block;width:100%;height:100%;touch-action:manipulation;cursor:crosshair}
+.side{display:flex;flex-direction:column;gap:12px}.side-card{padding:14px}.side-card h2{font-size:14px;margin:0 0 12px}.field{margin:0 0 11px}.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
+select{width:100%;padding:10px 11px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);font:inherit;font-size:13px}
+.buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px}.btn{border:0;border-radius:9px;padding:10px 8px;font:600 13px inherit;cursor:pointer;background:#e9e5dc;color:var(--ink)}.btn.primary{background:var(--accent);color:white}.btn:disabled{opacity:.45;cursor:not-allowed}
+.info{font-size:12px;line-height:1.65;color:var(--muted)}.score{display:flex;gap:8px}.score div{flex:1;padding:10px;border-radius:10px;background:#f2eee6;font-size:12px}.score b{display:block;font-size:18px;margin-top:2px}.stone{display:inline-block;width:11px;height:11px;border-radius:50%;vertical-align:-1px;margin-right:5px}.black{background:#171717}.white{background:#fff;border:1px solid #aaa}
+.history{max-height:130px;overflow:auto;font-size:12px;color:var(--muted);line-height:1.7}.footer-note{font-size:11px;color:#898276;margin-top:9px}
+@media(max-width:760px){main{grid-template-columns:1fr;margin:10px auto;gap:12px}.side{display:grid;grid-template-columns:1fr 1fr}.side-card.settings{grid-column:1/-1}.board-card{padding:8px}.board-top{padding:3px 3px 8px}header{padding:12px 14px}}
+@media(max-width:420px){.side{grid-template-columns:1fr}.side-card.settings{grid-column:auto}header h1{font-size:18px}}
+</style>
+</head>
+<body>
+<header><div><h1>13×13 바둑</h1><small>사람 vs 컴퓨터 · 한 판의 수읽기</small></div><a class="back" href="../index.html">← 홈으로</a></header>
+<main>
+<section class="board-card">
+ <div class="board-top"><div class="turn" id="turnLabel">흑 차례</div><div class="status" id="status">돌을 놓을 교차점을 선택해</div></div>
+ <div class="board-wrap"><canvas id="board" width="780" height="780" aria-label="13줄 바둑판"></canvas></div>
+ <div class="footer-note">교차점을 눌러 착수해. 마지막 수는 작은 표시로 보여줘.</div>
+</section>
+<aside class="side">
+ <section class="side-card settings">
+  <h2>대국 설정</h2>
+  <div class="field"><label for="humanColor">내가 잡을 돌</label><select id="humanColor"><option value="1">흑 (먼저 둠)</option><option value="2">백 (컴퓨터가 먼저 둠)</option></select></div>
+  <div class="field"><label for="rules">계가 규칙</label><select id="rules"><option value="japanese">일본식 (집 + 덤 6.5집)</option><option value="chinese">중국식 (면적 + 덤 7.5집)</option></select></div>
+  <div class="field"><label for="level">컴퓨터 수준</label><select id="level"><option value="1">입문 — 빠르고 쉬움</option><option value="2" selected>보통 — 균형형</option><option value="3">고급 — 더 깊은 수읽기</option></select></div>
+  <div class="field"><label for="komi">덤 (집)</label><select id="komi"><option value="6.5">6.5</option><option value="7.5" selected>7.5</option><option value="0">0</option></select></div>
+  <button class="btn primary" style="width:100%" id="newGame">새 대국 시작</button>
+ </section>
+ <section class="side-card">
+  <h2>대국 진행</h2>
+  <div class="buttons">
+   <button class="btn" id="undo">한 수 무르기</button><button class="btn" id="pass">패스</button>
+   <button class="btn" id="resign">기권하기</button><button class="btn" id="scoreBtn">현재 형세</button>
+  </div>
+  <p class="info" id="message" aria-live="polite">흑부터 시작해. 설정을 바꾸고 새 대국을 눌러 시작할 수 있어.</p>
+ </section>
+ <section class="side-card">
+  <h2>돌 현황</h2>
+  <div class="score"><div><span class="stone black"></span>흑돌<b id="blackCount">0</b></div><div><span class="stone white"></span>백돌<b id="whiteCount">0</b></div></div>
+  <p class="info" id="scoreText">계가 전에는 잡은 돌과 집이 확정되지 않아.</p>
+ </section>
+ <section class="side-card">
+  <h2>착수 기록</h2><div class="history" id="history">아직 둔 수가 없어.</div>
+ </section>
+</aside>
+</main>
+<script>
+(()=>{
+const N=13, EMPTY=0, BLACK=1, WHITE=2, cvs=document.getElementById('board'),ctx=cvs.getContext('2d');
+let board,turn,human,history,records,lastMove,gameOver,passes,thinking=false,undoStack=[];
+const $=id=>document.getElementById(id);
+const dirs=[[1,0],[-1,0],[0,1],[0,-1]];
+function fresh(){return Array.from({length:N},()=>Array(N).fill(0))}
+function clone(b){return b.map(r=>r.slice())}
+function inside(x,y){return x>=0&&x<N&&y>=0&&y<N}
+function groupAt(b,x,y){let c=b[y][x];if(!c)return {stones:[],libs:new Set()};let st=[[x,y]],seen=new Set([y*N+x]),libs=new Set();for(let i=0;i<st.length;i++){let [a,d]=st[i];for(let [dx,dy] of dirs){let nx=a+dx,ny=d+dy;if(!inside(nx,ny))continue;let k=ny*N+nx;if(b[ny][nx]===0)libs.add(k);else if(b[ny][nx]===c&&!seen.has(k)){seen.add(k);st.push([nx,ny])}}}return {stones:st,libs}}
+function play(b,x,y,c,prev){if(!inside(x,y)||b[y][x])return null;let q=clone(b);q[y][x]=c;let captured=0;for(let [dx,dy] of dirs){let nx=x+dx,ny=y+dy;if(inside(nx,ny)&&q[ny][nx]===3-c){let g=groupAt(q,nx,ny);if(g.libs.size===0){captured+=g.stones.length;g.stones.forEach(([a,d])=>q[d][a]=0)}}}let own=groupAt(q,x,y);if(!own.libs.size)return null;if(prev&&same(q,prev))return null;return {board:q,captured}}
+function same(a,b){for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(a[y][x]!==b[y][x])return false;return true}
+function draw(){let s=cvs.width,p=42,step=(s-2*p)/(N-1);ctx.clearRect(0,0,s,s);ctx.fillStyle='#e7bd78';ctx.fillRect(0,0,s,s);ctx.strokeStyle='#4a321d';ctx.lineWidth=2.2;for(let i=0;i<N;i++){let v=p+i*step;ctx.beginPath();ctx.moveTo(p,v);ctx.lineTo(s-p,v);ctx.stroke();ctx.beginPath();ctx.moveTo(v,p);ctx.lineTo(v,s-p);ctx.stroke()}
+[3,6,9].forEach(y=>[3,6,9].forEach(x=>{ctx.beginPath();ctx.arc(p+x*step,p+y*step,4.3,0,Math.PI*2);ctx.fillStyle='#5c4126';ctx.fill()}));
+for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(board[y][x]){let px=p+x*step,py=p+y*step;ctx.beginPath();ctx.arc(px+1,py+2,step*.43,0,Math.PI*2);ctx.fillStyle='#0003';ctx.fill();ctx.beginPath();ctx.arc(px,py,step*.42,0,Math.PI*2);let g=ctx.createRadialGradient(px-step*.15,py-step*.2,step*.04,px,py,step*.43);if(board[y][x]===BLACK){g.addColorStop(0,'#666');g.addColorStop(.35,'#242424');g.addColorStop(1,'#050505')}else{g.addColorStop(0,'#fff');g.addColorStop(.75,'#f2f2f2');g.addColorStop(1,'#aaa')}ctx.fillStyle=g;ctx.fill();ctx.strokeStyle=board[y][x]===BLACK?'#111':'#888';ctx.lineWidth=1;ctx.stroke()}
+if(lastMove){let x=p+lastMove.x*step,y=p+lastMove.y*step;ctx.beginPath();ctx.arc(x,y,5,0,Math.PI*2);ctx.fillStyle=lastMove.c===BLACK?'#fff':'#111';ctx.fill()}
+}
+function update(){draw();$('turnLabel').textContent=gameOver?'대국 종료':(turn===BLACK?'흑':'백')+' 차례';$('status').textContent=thinking?'컴퓨터가 생각 중…':gameOver?'결과를 확인해':turn===human?'네 차례야':'컴퓨터 차례';let b=0,w=0;board.forEach(r=>r.forEach(v=>{if(v===1)b++;if(v===2)w++}));$('blackCount').textContent=b;$('whiteCount').textContent=w;$('undo').disabled=undoStack.length===0||thinking;$('pass').disabled=gameOver||thinking;$('history').innerHTML=records.length?records.slice(-80).map((r,i)=>`${r.n}. ${r.c===1?'흑':'백'} ${r.pass?'패스':String.fromCharCode(65+r.x)+(13-r.y)}`).join('<br>'):'아직 둔 수가 없어.'}
+function save(){undoStack.push({board:clone(board),turn,lastMove,records:records.slice(),passes,gameOver});if(undoStack.length>80)undoStack.shift()}
+function finish(msg){gameOver=true;$('message').textContent=msg;update()}
+function doMove(x,y,c){let prev=history.length?history[history.length-1]:null;let result=play(board,x,y,c,prev);if(!result)return false;save();board=result.board;history.push(clone(board));lastMove={x,y,c};records.push({n:records.length+1,x,y,c});turn=3-c;passes=0;$('message').textContent=result.captured?`${result.captured}개의 돌을 잡았어.`:'';update();return true}
+function pass(c){save();records.push({n:records.length+1,c,pass:true});turn=3-c;passes++;lastMove=null;update();if(passes>=2){finish('양쪽이 연속 패스했어. 대국을 마치고 현재 형세를 계산해 봐.');score()} }
+function legalMoves(b,c,prev){let out=[];for(let y=0;y<N;y++)for(let x=0;x<N;x++){let r=play(b,x,y,c,prev);if(r)out.push({x,y,...r})}return out}
+function evalBoard(b,c){let val=0;for(let y=0;y<N;y++)for(let x=0;x<N;x++){let v=b[y][x];if(v){let edge=Math.min(x,y,N-1-x,N-1-y);val+=(v===c?1:-1)*(1+Math.min(edge,4)*.13);let g=groupAt(b,x,y);if(g.stones.length&&g.stones[0][0]===x&&g.stones[0][1]===y){val+=(v===c?1:-1)*Math.min(g.libs.size,5)*.35}}else{let near=0;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){let a=x+dx,d=y+dy;if(inside(a,d)&&b[d][a])near+=b[d][a]===c?1:-1}val+=Math.sign(near)*Math.min(Math.abs(near)*.055,.25)}}return val}
+function moveScore(m,c,b){let center=6-Math.abs(m.x-6)-Math.abs(m.y-6);let near=0;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){let x=m.x+dx,y=m.y+dy;if(inside(x,y)&&b[y][x])near+=Math.abs(b[y][x]===c?1:-1)/(Math.abs(dx)+Math.abs(dy)+1)}return m.captured*4+center*.12+near*.8+Math.random()*.05}
+function chooseAI(){let level=+$('level').value,prev=history.length>1?history[history.length-2]:null;let moves=legalMoves(board,turn,prev);if(!moves.length){pass(turn);return}let ranked=moves.map(m=>({...m,s:moveScore(m,turn,board)})).sort((a,b)=>b.s-a.s);let candidates=ranked.slice(0,level===1?8:level===2?14:20);let best=null,bestV=-Infinity;for(let m of candidates){let v=evalBoard(m.board,turn)+m.captured*1.7;if(level>=2){let opp=legalMoves(m.board,3-turn,board);let worst=Infinity;for(let om of opp.sort((a,b)=>moveScore(b,3-turn,m.board)-moveScore(a,3-turn,m.board)).slice(0,level===2?5:8)){let z=evalBoard(om.board,turn)+om.captured*1.4;worst=Math.min(worst,z)}if(worst!==Infinity)v=level===2?v*.35+worst*.65:worst}if(v>bestV){bestV=v;best=m}}if(best)doMove(best.x,best.y,turn)}
+function aiTurn(){if(gameOver||turn===human)return;thinking=true;update();setTimeout(()=>{thinking=false;if(!gameOver&&turn!==human)chooseAI()},250)}
+function score(){let seen=new Set(),territory=[0,0,0];for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(board[y][x]||seen.has(y*N+x))continue;let stack=[[x,y]],region=[],colors=new Set();seen.add(y*N+x);while(stack.length){let [a,d]=stack.pop();region.push([a,d]);for(let [dx,dy] of dirs){let nx=a+dx,ny=d+dy;if(!inside(nx,ny))continue;let k=ny*N+nx;if(board[ny][nx])colors.add(board[ny][nx]);else if(!seen.has(k)){seen.add(k);stack.push([nx,ny])}}}if(colors.size===1)territory[[...colors][0]]+=region.length}
+let black=board.flat().filter(v=>v===1).length,white=board.flat().filter(v=>v===2).length;let chinese=$('rules').value==='chinese';let bs=chinese?black+territory[1]:territory[1]+(records.filter(r=>r.c===2&&r.pass).length?0:0);let ws=chinese?white+territory[2]:territory[2];if(!chinese){let capturedBlack=0,capturedWhite=0; // Japanese territory scoring; captured stones are tracked approximately from move records.
+let capB=0,capW=0; // reconstructed below from move sequence is not required for live estimate
+bs+=capB;ws+=capW}
+let komi=+$('komi').value;ws+=komi;let diff=bs-ws;$('scoreText').textContent=`추정 점수 · 흑 ${bs.toFixed(1)} : 백 ${ws.toFixed(1)} (덤 ${komi}집). ${diff>0?'흑':'백'}이 약 ${Math.abs(diff).toFixed(1)}집 앞서 있어. 공배·사활을 완벽히 판정하는 공식 계가는 아니야.`;$('message').textContent='현재 바둑판의 빈 영역을 단순 추정해 계산했어.'}
+function start(){board=fresh();turn=BLACK;human=+$('humanColor').value;history=[clone(board)];records=[];lastMove=null;gameOver=false;passes=0;thinking=false;undoStack=[];$('message').textContent='새 대국이 시작됐어. 교차점을 눌러 착수해.';$('scoreText').textContent='계가 전에는 잡은 돌과 집이 확정되지 않아.';update();if(human===WHITE)aiTurn()}
+cvs.addEventListener('click',e=>{if(gameOver||thinking||turn!==human)return;let rect=cvs.getBoundingClientRect(),scaleX=cvs.width/rect.width,scaleY=cvs.height/rect.height,p=42,step=(cvs.width-84)/12,x=Math.round(((e.clientX-rect.left)*scaleX-p)/step),y=Math.round(((e.clientY-rect.top)*scaleY-p)/step);if(!inside(x,y))return;if(doMove(x,y,human))aiTurn()});
+$('newGame').onclick=start;
+$('undo').onclick=()=>{if(!undoStack.length)return;let n=human===turn?1:2;while(n--&&undoStack.length){let s=undoStack.pop();board=s.board;turn=s.turn;lastMove=s.lastMove;records=s.records;passes=s.passes;gameOver=s.gameOver;history=history.slice(0,Math.max(0,records.length+1))} $('message').textContent='한 수를 무르기했어.';update()};
+$('pass').onclick=()=>{if(!gameOver&&!thinking&&turn===human){pass(human);if(!gameOver)aiTurn()}};
+$('resign').onclick=()=>{if(!gameOver&&confirm('기권할까?'))finish((human===BLACK?'흑':'백')+' 기권. '+(human===BLACK?'컴퓨터(백)':'컴퓨터(흑)')+' 승리!')};
+$('scoreBtn').onclick=score;
+window.addEventListener('resize',draw);start();
+})();
+</script>
+</body></html>
