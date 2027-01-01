@@ -504,6 +504,7 @@ if (nextB.at(next.r).at(next.c) === opp) {
 const oppG = getGroup(nextB, next.r, next.c);
 const firstSt = oppG.stones.at(0);
 const firstKey = r + ',' + c;
+const key = firstSt.r + ',' + firstSt.c;
 if (!checkedGroups.has(key)) {
 checkedGroups.add(key);
 if (oppG.liberties.size === 1) {
