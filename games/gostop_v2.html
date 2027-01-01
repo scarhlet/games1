@@ -531,12 +531,15 @@ handEl.appendChild(back);
 
       box.appendChild(cardsWrap);
       capEl.appendChild(box);
-  
+    }
+  }); // ◀ players.forEach(p => { 를 닫는 괄호
+
 
 document.getElementById('human-area').classList.toggle('active', turn === 0);
 document.getElementById('p1-box').classList.toggle('active', turn === 1);
 document.getElementById('p2-box').classList.toggle('active', turn === 2);
-}
+}     // ◀ 여기가 function render() { 의 최종 닫는 괄호입니다!    
+  
 async function playTurn(handIdx) {
 if (isBusy || turn !== 0) return;
 isBusy = true;
