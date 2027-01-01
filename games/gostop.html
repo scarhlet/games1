@@ -549,7 +549,7 @@ const overlay = document.getElementById('modal-overlay');
 document.getElementById('modal-title').innerText = p.score + "점 달성! 고 또는 스톱?";
 document.getElementById('modal-desc').innerText = "현재 " + p.go + "고 상태입니다.";
 const btns = document.getElementById('modal-btns');
-btns.innerHTML = <button class="btn btn-go" onclick="handleGo()">고 (GO)</button> <button class="btn btn-stop" onclick="handleStop()">스톱 (STOP)</button>;
+btns.innerHTML = '<button class="btn btn-go" onclick="handleGo()">고 (GO)</button> <button class="btn btn-stop" onclick="handleStop()">스톱 (STOP)</button>';
 overlay.style.display = 'flex';
 }
 function handleGo() {
