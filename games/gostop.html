@@ -369,8 +369,8 @@ const div = document.createElement('div');
 div.className = 'card' + (isHuman ? ' human-card' : '');
 const [label, cls] = getTypeLabel(card.t);
 const tagText = (card.t === 'junk' && card.v === 2) ? '쌍피' : label;
-div.innerHTML = <div class="card-top"> <span class="month-num">${card.m}월</span> <span class="type-tag ${cls}">${tagText}</span> </div> <div class="card-art">${card.i}</div> <div class="card-name">${card.n}</div>;
-if (onClick) div.onclick = onClick;
+div.innerHTML = '<div class="card-top"> <span class="month-num">' + card.m + '월</span> <span class="type-tag ' + cls + '">' + tagText + '</span> </div> <div class="card-art">' + card.i + '</div> <div class="card-name">' + card.n + '</div>';
+  if (onClick) div.onclick = onClick;
 return div;
 }
 function render() {
@@ -379,9 +379,9 @@ const floorEl = document.getElementById('floor-cards');
 floorEl.innerHTML = '';
 floor.forEach(c => floorEl.appendChild(createCardEl(c)));
 players.forEach(p => {
-document.getElementById(p${p.id}-score).innerText = p.score;
-document.getElementById(p${p.id}-go).innerText = p.go;
-const handEl = document.getElementById(p${p.id}-hand);
+document.getElementById('p' + p.id + '-score').innerText = p.score;
+document.getElementById('p' + p.id + '-go').innerText = p.go;
+const handEl = document.getElementById('p' + p.id + '-hand');
 handEl.innerHTML = '';
 if (p.id === 0) {
 p.hand.forEach((c, idx) => {
@@ -394,12 +394,12 @@ back.className = 'card back';
 handEl.appendChild(back);
 });
 }
-const capEl = document.getElementById(p${p.id}-cap);
+const capEl = document.getElementById('p' + p.id + '-cap');
 capEl.innerHTML = '';
 p.cap.forEach(c => {
 const span = document.createElement('span');
-span.className = mini-card mini-${c.t};
-span.innerText = ${c.m}월·${c.n};
+span.className = 'mini-card mini-' + c.t;
+span.innerText = c.m + '월·' + c.n;
 capEl.appendChild(span);
 });
 });
@@ -415,13 +415,13 @@ await executeMove(0, handIdx);
 async function executeMove(playerIdx, handIdx) {
 const p = players[playerIdx];
 const playedCard = p.hand.splice(handIdx, 1)[0];
-setStatus(${p.name}이(가) ${playedCard.m}월(${playedCard.n})을 냈습니다.);
+setStatus(p.name + "이(가) " + playedCard.m + "월(" + playedCard.n + ")을 냈습니다.");
 render();
 await sleep(400);
 let capturedFromHand = await resolveMatch(playerIdx, playedCard);
 if (deck.length > 0) {
 const drawnCard = deck.pop();
-setStatus(덱에서 ${drawnCard.m}월(${drawnCard.n})이 나왔습니다.);
+setStatus("덱에서 " + drawnCard.m + "월(" + drawnCard.n + ")이 나왔습니다.");
 render();
 await sleep(400);
 let capturedFromDeck = await resolveMatch(playerIdx, drawnCard);
@@ -433,7 +433,7 @@ p.score = calculateScore(p.cap);
 render();
 if (p.score >= 3 && p.score > p.prevGoScore) {
 if (p.hand.length === 0) {
-endGame(${p.name} 승리! (최종 ${p.score + p.go}점));
+endGame(p.name + " 승리! (최종 " + (p.score + p.go) + "점)");
 return;
 }
 if (playerIdx === 0) {
@@ -443,10 +443,10 @@ return;
 if (p.hand.length >= 3 && Math.random() > 0.45) {
 p.go++;
 p.prevGoScore = p.score;
-setStatus(🤖 ${p.name}: "${p.go}고!");
+setStatus('🤖 ' + p.name + ': "' + p.go + '고!"');
 await sleep(750);
 } else {
-endGame(🤖 ${p.name} 스톱! (${p.score + p.go}점으로 승리));
+endGame('🤖 ' + p.name + ' 스톱! (' + (p.score + p.go) + '점으로 승리)');
 return;
 }
 }
@@ -486,7 +486,7 @@ if (turn === 0) {
 isBusy = false;
 setStatus("당신의 차례입니다. 낼 패를 선택하세요.");
 } else {
-setStatus(${players[turn].name} 생각 중...);
+setStatus(players[turn].name + " 생각 중...");
 setTimeout(() => {
 const aiHand = players[turn].hand;
 let pickIdx = aiHand.findIndex(c => floor.some(f => f.m === c.m));
@@ -546,8 +546,8 @@ overlay.style.display = 'flex';
 }
 function showGoStopModal(p) {
 const overlay = document.getElementById('modal-overlay');
-document.getElementById('modal-title').innerText = ${p.score}점 달성! 고 또는 스톱?;
-document.getElementById('modal-desc').innerText = 현재 ${p.go}고 상태입니다.;
+document.getElementById('modal-title').innerText = p.score + "점 달성! 고 또는 스톱?";
+document.getElementById('modal-desc').innerText = "현재 " + p.go + "고 상태입니다.";
 const btns = document.getElementById('modal-btns');
 btns.innerHTML = <button class="btn btn-go" onclick="handleGo()">고 (GO)</button> <button class="btn btn-stop" onclick="handleStop()">스톱 (STOP)</button>;
 overlay.style.display = 'flex';
@@ -557,14 +557,14 @@ closeModal();
 const p = players[0];
 p.go++;
 p.prevGoScore = p.score;
-setStatus(🧑 나: "${p.go}고!");
+setStatus('🧑 나: "' + p.go + '고!"');
 nextTurn();
 }
 function handleStop() {
 closeModal();
 const p = players[0];
 const finalScore = p.score + p.go;
-endGame(🎉 축하합니다! ${finalScore}점으로 승리하셨습니다!);
+endGame("🎉 축하합니다! " + finalScore + "점으로 승리하셨습니다!");
 }
 function endGame(msg) {
 const overlay = document.getElementById('modal-overlay');
