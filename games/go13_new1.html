@@ -684,19 +684,21 @@ const totalWhiteCap = captures[WHITE] + extraWhiteCap;
 const blackScore = blackTerritory + totalBlackCap;
 const whiteScore = whiteTerritory + totalWhiteCap + KOMI;
 const diff = Math.abs(blackScore - whiteScore).toFixed(1);
-const winner = blackScore > whiteScore ? 흑 ${diff}집 승 : 백 ${diff}집 승;
-gameOver = true;
-scoringMode = false;
-const btn = document.getElementById('btn-score');
-btn.textContent = '계가 (집 계산)';
-btn.classList.remove('btn-score-active');
-updateUI(대국 종료: ${winner});
-alert(
-[일본식 계가 결과 (덤 ${KOMI}집)]\n\n +
-● 흑: 집 ${blackTerritory} + 사석 ${totalBlackCap} = ${blackScore}집\n +
-○ 백: 집 ${whiteTerritory} + 사석 ${totalWhiteCap} + 덤 ${KOMI} = ${whiteScore}집\n\n +
-판정: ${winner}
-);
+  const winner = blackScore > whiteScore ? "흑 " + diff + "집 승" : "백 " + diff + "집 승";
+
+  gameOver = true;
+  scoringMode = false;
+  const btn = document.getElementById('btn-score');
+  btn.textContent = '계가 (집 계산)';
+  btn.classList.remove('btn-score-active');
+
+  updateUI("대국 종료: " + winner);
+  alert(
+    "[일본식 계가 결과 (덤 " + KOMI + "집)]\n\n" +
+    "● 흑: 집 " + blackTerritory + " + 사석 " + totalBlackCap + " = " + blackScore + "집\n" +
+    "○ 백: 집 " + whiteTerritory + " + 사석 " + totalWhiteCap + " + 덤 " + KOMI + " = " + whiteScore + "집\n\n" +
+    "판정: " + winner
+  );
 }
 // ==========================================
 // 기본 앱 메뉴 액션 (패스, 무르기, 기권)
@@ -748,7 +750,7 @@ if (!confirm("정말 기권하시겠습니까?")) return;
 gameOver = true;
 scoringMode = false;
 const winner = playerColor === BLACK ? "백(AI) 불계승" : "흑(AI) 불계승";
-updateUI(기권 패배 (${winner}));
+updateUI("기권 패배 (" + winner + ")");
 }
 function updateUI(msg) {
 document.getElementById('black-cap').textContent = captures[BLACK];
