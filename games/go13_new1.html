@@ -282,7 +282,7 @@ function getNeighbors(r, c) {
 function getGroup(b, r, c) {
   const color = b.at(r).at(c);
   if (color === EMPTY) return { stones: [], liberties: new Set() };
-  const visited = new Set([`${r},${c}`]);
+  const visited = new Set([r + ',' + c]);
   const stones = [{ r, c }];
   const liberties = new Set();
   const queue = [{ r, c }];
@@ -290,7 +290,7 @@ function getGroup(b, r, c) {
   while (queue.length > 0) {
     const curr = queue.shift();
     for (const next of getNeighbors(curr.r, curr.c)) {
-      const key = `${next.r},${next.c}`;
+      const key = next.r + ',' + next.c;
       const val = b.at(next.r).at(next.c);
       if (val === EMPTY) {
         liberties.add(key);
@@ -362,11 +362,11 @@ function playMove(r, c) {
 
   if (turn === aiColor) {
     const aiName = aiColor === BLACK ? "흑(AI)" : "백(AI)";
-    updateUI(`${aiName} 생각 중...`);
+    updateUI(aiName + " 생각 중...");
     setTimeout(aiTurn, difficulty === 'hard' ? 180 : 120);
   } else {
     const myName = playerColor === BLACK ? "흑(나)" : "백(나)";
-    updateUI(`${myName} 차례입니다`);
+    updateUI(myName + " 차례입니다");
   }
   return true;
 }
@@ -492,7 +492,7 @@ for (const next of getNeighbors(r, c)) {
 if (prevB.at(next.r).at(next.c) === color) {
 const oldG = getGroup(prevB, next.r, next.c);
 const firstSt = oldG.stones.at(0);
-const key = ${firstSt.r},${firstSt.c};
+const key = firstSt.r + ',' + firstSt.c;
 if (!checkedGroups.has(key)) {
 checkedGroups.add(key);
 if (oldG.liberties.size === 1 && myNewGroup.liberties.size >= 2) {
@@ -503,7 +503,7 @@ score += 115 + oldG.stones.length * 25;
 if (nextB.at(next.r).at(next.c) === opp) {
 const oppG = getGroup(nextB, next.r, next.c);
 const firstSt = oppG.stones.at(0);
-const key = ${firstSt.r},${firstSt.c};
+const firstKey = r + ',' + c;
 if (!checkedGroups.has(key)) {
 checkedGroups.add(key);
 if (oppG.liberties.size === 1) {
@@ -626,10 +626,10 @@ finalizeJapaneseScore();
 function toggleDeadGroup(r, c) {
 if (board.at(r).at(c) === EMPTY) return;
 const group = getGroup(board, r, c);
-const firstKey = ${r},${c};
+const firstKey = r + ',' + c;
 const markDead = !deadStones.has(firstKey);
 for (const st of group.stones) {
-const key = ${st.r},${st.c};
+const key = st.r + ',' + st.c;
 if (markDead) deadStones.add(key);
 else deadStones.delete(key);
 }
@@ -712,10 +712,10 @@ return;
 }
 turn = turn === BLACK ? WHITE : BLACK;
 if (turn === aiColor) {
-updateUI(${who} 패스 -> AI 생각 중...);
+updateUI(who + " 패스 -> AI 생각 중...");
 setTimeout(aiTurn, 180);
 } else {
-updateUI(${who} 패스 -> 내 차례입니다);
+updateUI(who + " 패스 -> 내 차례입니다");
 }
 }
 function undoMove() {
@@ -783,7 +783,7 @@ for (let r = 0; r < SIZE; r++) {
 for (let c = 0; c < SIZE; c++) {
 const val = board.at(r).at(c);
 if (val !== EMPTY) {
-const isDead = deadStones.has(${r},${c});
+const isDead = • deadStones.has(r + ',' + c);
 drawStone(r, c, val, false, isDead);
 }
 }
