@@ -216,7 +216,7 @@ let playerColor = BLACK;
 let aiColor = WHITE;
 let difficulty = 'medium';
 let turn = BLACK;
-let captures = { [BLACK]: 0, [WHITE]: 0 };
+let captures = { 1: 0, 2: 0 };
 let koPoint = null;
 let history = [];
 let passCount = 0;
@@ -227,9 +227,10 @@ let lastMove = null;
 let hoverPos = null;
 let moveNumber = 0;
 
-// 13x13 화점 및 천원 좌표
-const STAR_POINTS = [, [3, 9], [9, 3], [9, 9], [6, 6],
-, [6, 3], [6, 9], [9, 6]
+// 13x13 화점 및 천원 좌표 (객체 형태로 안전하게 정의)
+const STAR_POINTS = [
+  { r: 3, c: 3 }, { r: 3, c: 9 }, { r: 9, c: 3 }, { r: 9, c: 9 },
+  { r: 6, c: 6 }, { r: 3, c: 6 }, { r: 6, c: 3 }, { r: 6, c: 9 }, { r: 9, c: 6 }
 ];
 
 function initGame() {
@@ -239,7 +240,7 @@ function initGame() {
 
   board = Array.from({ length: SIZE }, () => Array(SIZE).fill(EMPTY));
   turn = BLACK;
-  captures = { [BLACK]: 0, [WHITE]: 0 };
+  captures = { 1: 0, 2: 0 };
   koPoint = null;
   history = [];
   passCount = 0;
@@ -266,36 +267,37 @@ function initGame() {
 }
 
 function cloneBoard(b) {
-  return b.map(row => [...row]);
+  return b.map(row => row.slice());
 }
 
 function getNeighbors(r, c) {
   const res = [];
-  if (r > 0) res.push([r - 1, c]);
-  if (r < SIZE - 1) res.push([r + 1, c]);
-  if (c > 0) res.push([r, c - 1]);
-  if (c < SIZE - 1) res.push([r, c + 1]);
+  if (r > 0) res.push({ r: r - 1, c: c });
+  if (r < SIZE - 1) res.push({ r: r + 1, c: c });
+  if (c > 0) res.push({ r: r, c: c - 1 });
+  if (c < SIZE - 1) res.push({ r: r, c: c + 1 });
   return res;
 }
 
 function getGroup(b, r, c) {
-  const color = b[r][c];
+  const color = b.at(r).at(c);
   if (color === EMPTY) return { stones: [], liberties: new Set() };
   const visited = new Set([`${r},${c}`]);
-  const stones = [[r, c]];
+  const stones = [{ r, c }];
   const liberties = new Set();
-  const queue = [[r, c]];
+  const queue = [{ r, c }];
 
   while (queue.length > 0) {
-    const [cr, cc] = queue.shift();
-    for (const [nr, nc] of getNeighbors(cr, cc)) {
-      const key = `${nr},${nc}`;
-      if (b[nr][nc] === EMPTY) {
+    const curr = queue.shift();
+    for (const next of getNeighbors(curr.r, curr.c)) {
+      const key = `${next.r},${next.c}`;
+      const val = b.at(next.r).at(next.c);
+      if (val === EMPTY) {
         liberties.add(key);
-      } else if (b[nr][nc] === color && !visited.has(key)) {
+      } else if (val === color && !visited.has(key)) {
         visited.add(key);
-        stones.push([nr, nc]);
-        queue.push([nr, nc]);
+        stones.push(next);
+        queue.push(next);
       }
     }
   }
@@ -303,21 +305,21 @@ function getGroup(b, r, c) {
 }
 
 function tryMove(b, r, c, color, currentKo) {
-  if (b[r][c] !== EMPTY) return null;
-  if (currentKo && currentKo[0] === r && currentKo[1] === c) return null;
+  if (b.at(r).at(c) !== EMPTY) return null;
+  if (currentKo && currentKo.r === r && currentKo.c === c) return null;
 
   const nextB = cloneBoard(b);
-  nextB[r][c] = color;
+  nextB.at(r).splice(c, 1, color);
   const opp = color === BLACK ? WHITE : BLACK;
   let capturedStones = [];
 
-  for (const [nr, nc] of getNeighbors(r, c)) {
-    if (nextB[nr][nc] === opp) {
-      const group = getGroup(nextB, nr, nc);
+  for (const next of getNeighbors(r, c)) {
+    if (nextB.at(next.r).at(next.c) === opp) {
+      const group = getGroup(nextB, next.r, next.c);
       if (group.liberties.size === 0) {
-        for (const [sr, sc] of group.stones) {
-          nextB[sr][sc] = EMPTY;
-          capturedStones.push([sr, sc]);
+        for (const st of group.stones) {
+          nextB.at(st.r).splice(st.c, 1, EMPTY);
+          capturedStones.push(st);
         }
       }
     }
@@ -328,7 +330,7 @@ function tryMove(b, r, c, color, currentKo) {
 
   let nextKo = null;
   if (capturedStones.length === 1 && myGroup.stones.length === 1 && myGroup.liberties.size === 1) {
-    nextKo = capturedStones[0];
+    nextKo = capturedStones.at(0);
   }
 
   return { board: nextB, captured: capturedStones.length, nextKo };
@@ -341,7 +343,7 @@ function playMove(r, c) {
 
   history.push({
     board: cloneBoard(board),
-    captures: { ...captures },
+    captures: { 1: captures[1], 2: captures[2] },
     koPoint,
     lastMove,
     turn,
@@ -351,7 +353,7 @@ function playMove(r, c) {
   board = res.board;
   captures[turn] += res.captured;
   koPoint = res.nextKo;
-  lastMove = [r, c];
+  lastMove = { r, c };
   moveNumber++;
   passCount = 0;
 
@@ -379,7 +381,7 @@ function aiTurn() {
     passTurn();
     return;
   }
-  playMove(move[0], move[1]);
+  playMove(move.r, move.c);
 }
 
 function chooseBestMove(color) {
@@ -389,15 +391,14 @@ function chooseBestMove(color) {
 
   for (let r = 0; r < SIZE; r++) {
     for (let c = 0; c < SIZE; c++) {
-      if (board[r][c] !== EMPTY) totalStones++;
+      if (board.at(r).at(c) !== EMPTY) totalStones++;
     }
   }
 
-  const influence = computeInfluence(board);
-
-  for (let r = 0; r < SIZE; r++) {
-    for (let c = 0; c < SIZE; c++) {
-      const sim = tryMove(board, r, c, color, koPoint);
+const influence = computeInfluence(board);
+for (let r = 0; r < SIZE; r++) {
+for (let c = 0; c < SIZE; c++) {
+const sim = tryMove(board, r, c, color, koPoint);
 if (!sim) continue;
 if (isTrueEye(board, r, c, color)) continue;
 let score = 0;
@@ -409,7 +410,7 @@ score += evaluateLocalPatterns(board, r, c, color, opp);
 if (totalStones < 22) {
 score += evaluateOpening(r, c);
 }
-const infVal = influence[r][c];
+const infVal = influence.at(r).at(c);
 score += Math.abs(infVal) * 2.4;
 const edgeDist = Math.min(r, c, SIZE - 1 - r, SIZE - 1 - c);
 if (edgeDist === 0) score -= 28;
@@ -433,28 +434,30 @@ const oppReplyPenalty = evaluateOpponentBestReply(cand.simBoard, opp, color, can
 cand.score -= oppReplyPenalty * 0.65;
 }
 topK.sort((a, b) => b.score - a.score);
-if (totalStones > 42 && topK[0].score < -12) return null;
-return [topK[0].r, topK[0].c];
+const bestHard = topK.at(0);
+if (totalStones > 42 && bestHard.score < -12) return null;
+return { r: bestHard.r, c: bestHard.c };
 }
-if (totalStones > 42 && candidates[0].score < -12) return null;
-return [candidates[0].r, candidates[0].c];
+const best = candidates.at(0);
+if (totalStones > 42 && best.score < -12) return null;
+return { r: best.r, c: best.c };
 }
 function evaluateOpponentBestReply(simB, opp, me, nextKo) {
 let maxThreat = 0;
 for (let r = 0; r < SIZE; r++) {
 for (let c = 0; c < SIZE; c++) {
-if (simB[r][c] !== EMPTY) continue;
+if (simB.at(r).at(c) !== EMPTY) continue;
 let nearStone = false;
-for (const [nr, nc] of getNeighbors(r, c)) {
-if (simB[nr][nc] !== EMPTY) { nearStone = true; break; }
+for (const next of getNeighbors(r, c)) {
+if (simB.at(next.r).at(next.c) !== EMPTY) { nearStone = true; break; }
 }
 if (!nearStone) continue;
 const oppSim = tryMove(simB, r, c, opp, nextKo);
 if (!oppSim) continue;
 let threat = oppSim.captured * 140;
-for (const [nr, nc] of getNeighbors(r, c)) {
-if (oppSim.board[nr][nc] === me) {
-const g = getGroup(oppSim.board, nr, nc);
+for (const next of getNeighbors(r, c)) {
+if (oppSim.board.at(next.r).at(next.c) === me) {
+const g = getGroup(oppSim.board, next.r, next.c);
 if (g.liberties.size === 1) threat += 60 + g.stones.length * 18;
 }
 }
@@ -472,10 +475,11 @@ score -= 95 * myNewGroup.stones.length;
 } else if (myNewGroup.liberties.size === 2) {
 score -= 10;
 }
-for (const [nr, nc] of getNeighbors(r, c)) {
-if (prevB[nr][nc] === color) {
-const oldG = getGroup(prevB, nr, nc);
-const key = oldG.stones[0].join(',');
+for (const next of getNeighbors(r, c)) {
+if (prevB.at(next.r).at(next.c) === color) {
+const oldG = getGroup(prevB, next.r, next.c);
+const firstSt = oldG.stones.at(0);
+const key = ${firstSt.r},${firstSt.c};
 if (!checkedGroups.has(key)) {
 checkedGroups.add(key);
 if (oldG.liberties.size === 1 && myNewGroup.liberties.size >= 2) {
@@ -483,9 +487,10 @@ score += 115 + oldG.stones.length * 25;
 }
 }
 }
-if (nextB[nr][nc] === opp) {
-const oppG = getGroup(nextB, nr, nc);
-const key = oppG.stones[0].join(',');
+if (nextB.at(next.r).at(next.c) === opp) {
+const oppG = getGroup(nextB, next.r, next.c);
+const firstSt = oppG.stones.at(0);
+const key = ${firstSt.r},${firstSt.c};
 if (!checkedGroups.has(key)) {
 checkedGroups.add(key);
 if (oppG.liberties.size === 1) {
@@ -502,20 +507,26 @@ function evaluateLocalPatterns(b, r, c, color, opp) {
 let score = 0;
 let myOrtho = 0, oppOrtho = 0;
 let myDiag = 0, oppDiag = 0;
-const orthos = [[-1, 0], [1, 0], [0, -1], [0, 1]];
-const diags = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
-for (const [dr, dc] of orthos) {
-const nr = r + dr, nc = c + dc;
+const orthos = [
+{ dr: -1, dc: 0 }, { dr: 1, dc: 0 }, { dr: 0, dc: -1 }, { dr: 0, dc: 1 }
+];
+const diags = [
+{ dr: -1, dc: -1 }, { dr: -1, dc: 1 }, { dr: 1, dc: -1 }, { dr: 1, dc: 1 }
+];
+for (const d of orthos) {
+const nr = r + d.dr, nc = c + d.dc;
 if (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE) {
-if (b[nr][nc] === color) myOrtho++;
-else if (b[nr][nc] === opp) oppOrtho++;
+const v = b.at(nr).at(nc);
+if (v === color) myOrtho++;
+else if (v === opp) oppOrtho++;
 }
 }
-for (const [dr, dc] of diags) {
-const nr = r + dr, nc = c + dc;
+for (const d of diags) {
+const nr = r + d.dr, nc = c + d.dc;
 if (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE) {
-if (b[nr][nc] === color) myDiag++;
-else if (b[nr][nc] === opp) oppDiag++;
+const v = b.at(nr).at(nc);
+if (v === color) myDiag++;
+else if (v === opp) oppDiag++;
 }
 }
 if (oppOrtho >= 2 && myDiag >= 1) score += 28;
@@ -526,20 +537,23 @@ if (oppOrtho === 1 && myOrtho === 1) score += 22;
 return score;
 }
 function evaluateOpening(r, c) {
-const goodPoints = [, [3, 9], [9, 3], [9, 9],
-, [2, 3], [2, 9], [3, 10], [9, 2], [10, 3], [9, 10], [10, 9],
-, [6, 3], [6, 9], [9, 6], [6, 6]
+const goodPoints = [
+{ r: 3, c: 3 }, { r: 3, c: 9 }, { r: 9, c: 3 }, { r: 9, c: 9 },
+{ r: 3, c: 2 }, { r: 2, c: 9 }, { r: 3, c: 10 }, { r: 9, c: 2 },
+{ r: 10, c: 3 }, { r: 9, c: 10 }, { r: 10, c: 9 },
+{ r: 3, c: 6 }, { r: 6, c: 3 }, { r: 6, c: 9 }, { r: 9, c: 6 }, { r: 6, c: 6 }
 ];
-for (const [gr, gc] of goodPoints) {
-if (r === gr && c === gc) return 36;
+for (const pt of goodPoints) {
+if (r === pt.r && c === pt.c) return 36;
 }
 return 0;
 }
 function computeInfluence(b) {
-let inf = Array.from({ length: SIZE }, (, r) =>
-Array.from({ length: SIZE }, (, c) => {
-if (b[r][c] === WHITE) return 16;
-if (b[r][c] === BLACK) return -16;
+let inf = Array.from({ length: SIZE }, (v1, r) =>
+Array.from({ length: SIZE }, (v2, c) => {
+const cellVal = b.at(r).at(c);
+if (cellVal === WHITE) return 16;
+if (cellVal === BLACK) return -16;
 return 0;
 })
 );
@@ -547,12 +561,12 @@ for (let iter = 0; iter < 3; iter++) {
 const nextInf = cloneBoard(inf);
 for (let r = 0; r < SIZE; r++) {
 for (let c = 0; c < SIZE; c++) {
-if (b[r][c] !== EMPTY) continue;
+if (b.at(r).at(c) !== EMPTY) continue;
 let sum = 0;
-for (const [nr, nc] of getNeighbors(r, c)) {
-sum += inf[nr][nc];
+for (const next of getNeighbors(r, c)) {
+sum += inf.at(next.r).at(next.c);
 }
-nextInf[r][c] = inf[r][c] + sum * 0.25;
+nextInf.at(r).splice(c, 1, inf.at(r).at(c) + sum * 0.25);
 }
 }
 inf = nextInf;
@@ -560,17 +574,19 @@ inf = nextInf;
 return inf;
 }
 function isTrueEye(b, r, c, color) {
-for (const [nr, nc] of getNeighbors(r, c)) {
-if (b[nr][nc] !== color) return false;
+for (const next of getNeighbors(r, c)) {
+if (b.at(next.r).at(next.c) !== color) return false;
 }
-const diags = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+const diags = [
+{ dr: -1, dc: -1 }, { dr: -1, dc: 1 }, { dr: 1, dc: -1 }, { dr: 1, dc: 1 }
+];
 let friendlyDiags = 0;
 let totalDiags = 0;
-for (const [dr, dc] of diags) {
-const nr = r + dr, nc = c + dc;
+for (const d of diags) {
+const nr = r + d.dr, nc = c + d.dc;
 if (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE) {
 totalDiags++;
-if (b[nr][nc] === color) friendlyDiags++;
+if (b.at(nr).at(nc) === color) friendlyDiags++;
 }
 }
 if (totalDiags === 4) return friendlyDiags >= 3;
@@ -595,12 +611,12 @@ finalizeJapaneseScore();
 }
 }
 function toggleDeadGroup(r, c) {
-if (board[r][c] === EMPTY) return;
+if (board.at(r).at(c) === EMPTY) return;
 const group = getGroup(board, r, c);
 const firstKey = ${r},${c};
 const markDead = !deadStones.has(firstKey);
-for (const [sr, sc] of group.stones) {
-const key = ${sr},${sc};
+for (const st of group.stones) {
+const key = ${st.r},${st.c};
 if (markDead) deadStones.add(key);
 else deadStones.delete(key);
 }
@@ -611,13 +627,15 @@ const tempBoard = cloneBoard(board);
 let extraBlackCap = 0;
 let extraWhiteCap = 0;
 for (const key of deadStones) {
-const [r, c] = key.split(',').map(Number);
-if (tempBoard[r][c] === WHITE) {
+const parts = key.split(',').map(Number);
+const r = parts.at(0), c = parts.at(1);
+const val = tempBoard.at(r).at(c);
+if (val === WHITE) {
 extraBlackCap++;
-tempBoard[r][c] = EMPTY;
-} else if (tempBoard[r][c] === BLACK) {
+tempBoard.at(r).splice(c, 1, EMPTY);
+} else if (val === BLACK) {
 extraWhiteCap++;
-tempBoard[r][c] = EMPTY;
+tempBoard.at(r).splice(c, 1, EMPTY);
 }
 }
 const visited = Array.from({ length: SIZE }, () => Array(SIZE).fill(false));
@@ -625,20 +643,21 @@ let blackTerritory = 0;
 let whiteTerritory = 0;
 for (let r = 0; r < SIZE; r++) {
 for (let c = 0; c < SIZE; c++) {
-if (tempBoard[r][c] === EMPTY && !visited[r][c]) {
-const queue = [[r, c]];
-visited[r][c] = true;
-const region = [[r, c]];
+if (tempBoard.at(r).at(c) === EMPTY && !visited.at(r).at(c)) {
+const queue = [{ r, c }];
+visited.at(r).splice(c, 1, true);
+const region = [{ r, c }];
 let touchBlack = false, touchWhite = false;
 while (queue.length > 0) {
-const [cr, cc] = queue.shift();
-for (const [nr, nc] of getNeighbors(cr, cc)) {
-if (tempBoard[nr][nc] === BLACK) touchBlack = true;
-else if (tempBoard[nr][nc] === WHITE) touchWhite = true;
-else if (!visited[nr][nc]) {
-visited[nr][nc] = true;
-region.push([nr, nc]);
-queue.push([nr, nc]);
+const curr = queue.shift();
+for (const next of getNeighbors(curr.r, curr.c)) {
+const val = tempBoard.at(next.r).at(next.c);
+if (val === BLACK) touchBlack = true;
+else if (val === WHITE) touchWhite = true;
+else if (!visited.at(next.r).at(next.c)) {
+visited.at(next.r).splice(next.c, 1, true);
+region.push(next);
+queue.push(next);
 }
 }
 }
@@ -742,30 +761,29 @@ ctx.lineTo(pos, canvas.height - PADDING);
 ctx.stroke();
 }
 ctx.fillStyle = '#2b2113';
-for (const [r, c] of STAR_POINTS) {
+for (const pt of STAR_POINTS) {
 ctx.beginPath();
-ctx.arc(PADDING + c * CELL, PADDING + r * CELL, 3.8, 0, Math.PI * 2);
+ctx.arc(PADDING + pt.c * CELL, PADDING + pt.r * CELL, 3.8, 0, Math.PI * 2);
 ctx.fill();
 }
 for (let r = 0; r < SIZE; r++) {
 for (let c = 0; c < SIZE; c++) {
-if (board[r][c] !== EMPTY) {
+const val = board.at(r).at(c);
+if (val !== EMPTY) {
 const isDead = deadStones.has(${r},${c});
-drawStone(r, c, board[r][c], false, isDead);
+drawStone(r, c, val, false, isDead);
 }
 }
 }
 if (hoverPos && !gameOver && !scoringMode && turn === playerColor) {
-const [hr, hc] = hoverPos;
-if (board[hr][hc] === EMPTY) {
-drawStone(hr, hc, playerColor, true, false);
+if (board.at(hoverPos.r).at(hoverPos.c) === EMPTY) {
+drawStone(hoverPos.r, hoverPos.c, playerColor, true, false);
 }
 }
 if (lastMove && !scoringMode) {
-const [lr, lc] = lastMove;
-const x = PADDING + lc * CELL;
-const y = PADDING + lr * CELL;
-ctx.strokeStyle = board[lr][lc] === BLACK ? '#ffffff' : '#000000';
+const x = PADDING + lastMove.c * CELL;
+const y = PADDING + lastMove.r * CELL;
+ctx.strokeStyle = board.at(lastMove.r).at(lastMove.c) === BLACK ? '#ffffff' : '#000000';
 ctx.lineWidth = 2;
 ctx.beginPath();
 ctx.arc(x, y, CELL * 0.18, 0, Math.PI * 2);
@@ -821,7 +839,7 @@ const x = (e.clientX - rect.left) * scaleX;
 const y = (e.clientY - rect.top) * scaleY;
 const c = Math.round((x - PADDING) / CELL);
 const r = Math.round((y - PADDING) / CELL);
-if (r >= 0 && r < SIZE && c >= 0 && c < SIZE) return [r, c];
+if (r >= 0 && r < SIZE && c >= 0 && c < SIZE) return { r, c };
 return null;
 }
 canvas.addEventListener('mousemove', (e) => {
@@ -836,11 +854,11 @@ canvas.addEventListener('click', (e) => {
 const pos = getGridPos(e);
 if (!pos) return;
 if (scoringMode) {
-toggleDeadGroup(pos[0], pos[1]);
+toggleDeadGroup(pos.r, pos.c);
 return;
 }
 if (turn !== playerColor || gameOver) return;
-playMove(pos[0], pos[1]);
+playMove(pos.r, pos.c);
 });
 document.getElementById('btn-new').addEventListener('click', initGame);
 document.getElementById('btn-undo').addEventListener('click', undoMove);
@@ -849,6 +867,6 @@ document.getElementById('btn-score').addEventListener('click', toggleScoringMode
 document.getElementById('btn-resign').addEventListener('click', resignGame);
 initGame();
 
-</script>
+  </script>
 </body>
 </html>
