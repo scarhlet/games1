@@ -570,7 +570,7 @@ function endGame(msg) {
 const overlay = document.getElementById('modal-overlay');
 document.getElementById('modal-title').innerText = "게임 종료";
 document.getElementById('modal-desc').innerText = msg;
-document.getElementById('modal-btns').innerHTML = <button class="btn btn-restart" onclick="initGame()">다시 하기</button> <button class="back-btn" onclick="location.href='../index.html'">메인으로 이동</button>;
+document.getElementById('modal-btns').innerHTML = '<button class="btn btn-restart" onclick="initGame()">다시 하기</button> <button class="back-btn" onclick="location.href=\'../index.html\'">메인으로 이동</button>';
 overlay.style.display = 'flex';
 }
 function closeModal() {
