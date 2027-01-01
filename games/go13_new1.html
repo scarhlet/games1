@@ -395,53 +395,66 @@ function chooseBestMove(color) {
     }
   }
 
-const influence = computeInfluence(board);
-for (let r = 0; r < SIZE; r++) {
-for (let c = 0; c < SIZE; c++) {
-const sim = tryMove(board, r, c, color, koPoint);
-if (!sim) continue;
-if (isTrueEye(board, r, c, color)) continue;
-let score = 0;
-if (sim.captured > 0) {
-score += sim.captured * 145;
+  const influence = computeInfluence(board);
+
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      const sim = tryMove(board, r, c, color, koPoint);
+      if (!sim) continue;
+      if (isTrueEye(board, r, c, color)) continue;
+
+      let score = 0;
+
+      if (sim.captured > 0) {
+        score += sim.captured * 145;
+      }
+
+      score += evaluateTactics(board, sim.board, r, c, color, opp);
+      score += evaluateLocalPatterns(board, r, c, color, opp);
+
+      if (totalStones < 22) {
+        score += evaluateOpening(r, c);
+      }
+
+      const infVal = influence.at(r).at(c);
+      score += Math.abs(infVal) * 2.4;
+
+      const edgeDist = Math.min(r, c, SIZE - 1 - r, SIZE - 1 - c);
+      if (edgeDist === 0) score -= 28;
+      else if (edgeDist === 1 && totalStones < 28) score -= 12;
+
+      if (difficulty === 'easy') {
+        score += (Math.random() - 0.5) * 85;
+      } else if (difficulty === 'medium') {
+        score += (Math.random() - 0.5) * 18;
+      } else {
+        score += (Math.random() - 0.5) * 3;
+      }
+
+      candidates.push({ r, c, score, simBoard: sim.board, nextKo: sim.nextKo });
+    }
+  }
+
+  if (candidates.length === 0) return null;
+  candidates.sort((a, b) => b.score - a.score);
+
+  if (difficulty === 'hard') {
+    const topK = candidates.slice(0, 5);
+    for (const cand of topK) {
+      const oppReplyPenalty = evaluateOpponentBestReply(cand.simBoard, opp, color, cand.nextKo);
+      cand.score -= oppReplyPenalty * 0.65;
+    }
+    topK.sort((a, b) => b.score - a.score);
+    const bestHard = topK.at(0);
+    if (totalStones > 42 && bestHard.score < -12) return null;
+    return { r: bestHard.r, c: bestHard.c };
+  }
+
+  const best = candidates.at(0);
+  if (totalStones > 42 && best.score < -12) return null;
+  return { r: best.r, c: best.c };
 }
-score += evaluateTactics(board, sim.board, r, c, color, opp);
-score += evaluateLocalPatterns(board, r, c, color, opp);
-if (totalStones < 22) {
-score += evaluateOpening(r, c);
-}
-const infVal = influence.at(r).at(c);
-score += Math.abs(infVal) * 2.4;
-const edgeDist = Math.min(r, c, SIZE - 1 - r, SIZE - 1 - c);
-if (edgeDist === 0) score -= 28;
-else if (edgeDist === 1 && totalStones < 28) score -= 12;
-if (difficulty === 'easy') {
-score += (Math.random() - 0.5) * 85;
-} else if (difficulty === 'medium') {
-score += (Math.random() - 0.5) * 18;
-} else {
-score += (Math.random() - 0.5) * 3;
-}
-candidates.push({ r, c, score, simBoard: sim.board, nextKo: sim.nextKo });
-}
-}
-if (candidates.length === 0) return null;
-candidates.sort((a, b) => b.score - a.score);
-if (difficulty === 'hard') {
-const topK = candidates.slice(0, 5);
-for (const cand of topK) {
-const oppReplyPenalty = evaluateOpponentBestReply(cand.simBoard, opp, color, cand.nextKo);
-cand.score -= oppReplyPenalty * 0.65;
-}
-topK.sort((a, b) => b.score - a.score);
-const bestHard = topK.at(0);
-if (totalStones > 42 && bestHard.score < -12) return null;
-return { r: bestHard.r, c: bestHard.c };
-}
-const best = candidates.at(0);
-if (totalStones > 42 && best.score < -12) return null;
-return { r: best.r, c: best.c };
-}
+
 function evaluateOpponentBestReply(simB, opp, me, nextKo) {
 let maxThreat = 0;
 for (let r = 0; r < SIZE; r++) {
@@ -867,6 +880,6 @@ document.getElementById('btn-score').addEventListener('click', toggleScoringMode
 document.getElementById('btn-resign').addEventListener('click', resignGame);
 initGame();
 
-  </script>
+</script>
 </body>
 </html>
