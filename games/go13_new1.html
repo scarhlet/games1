@@ -48,7 +48,6 @@
   .back-btn:hover { background: #a83838; }
   h1 { margin: 0; font-size: 20px; letter-spacing: -0.5px; }
 
-  /* 대국 설정 바 */
   .setup-bar {
     width: 100%;
     max-width: 540px;
@@ -85,7 +84,6 @@
   }
   .btn-start:hover { background: #246e45; }
 
-  /* 상태 및 사석 바 */
   .status-bar {
     width: 100%;
     max-width: 540px;
@@ -121,7 +119,6 @@
     touch-action: manipulation;
   }
 
-  /* 하단 메뉴 버튼 */
   .controls {
     width: 100%;
     max-width: 540px;
@@ -207,7 +204,7 @@
 <script>
 const SIZE = 13;
 const EMPTY = 0, BLACK = 1, WHITE = 2;
-const KOMI = 6.5; // 일본식 덤 6.5집
+const KOMI = 6.5;
 
 const canvas = document.getElementById('goban');
 const ctx = canvas.getContext('2d');
@@ -225,7 +222,7 @@ let history = [];
 let passCount = 0;
 let gameOver = false;
 let scoringMode = false;
-let deadStones = new Set(); // 계가 시 사석 지정용 ("r,c")
+let deadStones = new Set();
 let lastMove = null;
 let hoverPos = null;
 let moveNumber = 0;
@@ -261,7 +258,7 @@ function initGame() {
   drawBoard();
 
   if (turn === aiColor) {
-    updateUI("백(AI) 첫 수 생각 중...");
+    updateUI("흑(AI) 첫 수 생각 중...");
     setTimeout(aiTurn, 250);
   } else {
     updateUI("흑(나) 차례입니다");
@@ -281,7 +278,6 @@ function getNeighbors(r, c) {
   return res;
 }
 
-// 연결된 돌 그룹과 활로(Liberty) 탐색
 function getGroup(b, r, c) {
   const color = b[r][c];
   if (color === EMPTY) return { stones: [], liberties: new Set() };
@@ -306,7 +302,6 @@ function getGroup(b, r, c) {
   return { stones, liberties };
 }
 
-// 착수 시뮬레이션 및 유효성 검사 (자충수 및 패 금지)
 function tryMove(b, r, c, color, currentKo) {
   if (b[r][c] !== EMPTY) return null;
   if (currentKo && currentKo[0] === r && currentKo[1] === c) return null;
@@ -328,11 +323,9 @@ function tryMove(b, r, c, color, currentKo) {
     }
   }
 
-  // 자충수 확인
   const myGroup = getGroup(nextB, r, c);
   if (myGroup.liberties.size === 0) return null;
 
-  // 패(Ko) 위치 갱신
   let nextKo = null;
   if (capturedStones.length === 1 && myGroup.stones.length === 1 && myGroup.liberties.size === 1) {
     nextKo = capturedStones[0];
@@ -400,34 +393,27 @@ function chooseBestMove(color) {
     }
   }
 
-const influence = computeInfluence(board);
-for (let r = 0; r < SIZE; r++) {
-for (let c = 0; c < SIZE; c++) {
-const sim = tryMove(board, r, c, color, koPoint);
+  const influence = computeInfluence(board);
+
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      const sim = tryMove(board, r, c, color, koPoint);
 if (!sim) continue;
-// 내 완전한 집(옥집) 메우기 방지
 if (isTrueEye(board, r, c, color)) continue;
 let score = 0;
-// 1. 포획(따내기) 보너스
 if (sim.captured > 0) {
 score += sim.captured * 145;
 }
-// 2. 전술 평가 (단수 방어 및 공격)
 score += evaluateTactics(board, sim.board, r, c, color, opp);
-// 3. 3x3 로컬 패턴 매칭
 score += evaluateLocalPatterns(board, r, c, color, opp);
-// 4. 초반 포석 (화점/소목/변)
 if (totalStones < 22) {
 score += evaluateOpening(r, c);
 }
-// 5. 세력(Influence) 균형 및 삭감
 const infVal = influence[r][c];
 score += Math.abs(infVal) * 2.4;
-// 6. 변두리(1선/2선) 초반 기피
 const edgeDist = Math.min(r, c, SIZE - 1 - r, SIZE - 1 - c);
 if (edgeDist === 0) score -= 28;
 else if (edgeDist === 1 && totalStones < 28) score -= 12;
-// 난이도별 노이즈(실수율) 적용
 if (difficulty === 'easy') {
 score += (Math.random() - 0.5) * 85;
 } else if (difficulty === 'medium') {
@@ -440,7 +426,6 @@ candidates.push({ r, c, score, simBoard: sim.board, nextKo: sim.nextKo });
 }
 if (candidates.length === 0) return null;
 candidates.sort((a, b) => b.score - a.score);
-// 고급 난이도: 상위 5개 후보 수에 대해 상대의 최선 응수(1-ply 수읽기) 검증
 if (difficulty === 'hard') {
 const topK = candidates.slice(0, 5);
 for (const cand of topK) {
@@ -454,13 +439,11 @@ return [topK[0].r, topK[0].c];
 if (totalStones > 42 && candidates[0].score < -12) return null;
 return [candidates[0].r, candidates[0].c];
 }
-// 고급 난이도용 1수 앞 상대 최선 응수(반격) 평가
 function evaluateOpponentBestReply(simB, opp, me, nextKo) {
 let maxThreat = 0;
 for (let r = 0; r < SIZE; r++) {
 for (let c = 0; c < SIZE; c++) {
 if (simB[r][c] !== EMPTY) continue;
-// 인접한 돌이 있는 곳 주변만 빠르게 수읽기
 let nearStone = false;
 for (const [nr, nc] of getNeighbors(r, c)) {
 if (simB[nr][nc] !== EMPTY) { nearStone = true; break; }
@@ -519,8 +502,8 @@ function evaluateLocalPatterns(b, r, c, color, opp) {
 let score = 0;
 let myOrtho = 0, oppOrtho = 0;
 let myDiag = 0, oppDiag = 0;
-const orthos = [[-1,0],[1,0],[0,-1],[0,1]];
-const diags = [[-1,-1],[-1,1],[1,-1],[1,1]];
+const orthos = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+const diags = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
 for (const [dr, dc] of orthos) {
 const nr = r + dr, nc = c + dc;
 if (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE) {
@@ -535,15 +518,17 @@ if (b[nr][nc] === color) myDiag++;
 else if (b[nr][nc] === opp) oppDiag++;
 }
 }
-if (oppOrtho >= 2 && myDiag >= 1) score += 28; // 끊기
-if (myOrtho === 1 && myDiag >= 1) score += 18; // 호구/연결
-if (myOrtho === 0 && myDiag === 1 && oppOrtho <= 1) score += 16; // 날일자
-if (myOrtho >= 2 && myDiag >= 1) score -= 20; // 빈삼각 억제
-if (oppOrtho === 1 && myOrtho === 1) score += 22; // 젖힘/붙임 대응
+if (oppOrtho >= 2 && myDiag >= 1) score += 28;
+if (myOrtho === 1 && myDiag >= 1) score += 18;
+if (myOrtho === 0 && myDiag === 1 && oppOrtho <= 1) score += 16;
+if (myOrtho >= 2 && myDiag >= 1) score -= 20;
+if (oppOrtho === 1 && myOrtho === 1) score += 22;
 return score;
 }
 function evaluateOpening(r, c) {
-const goodPoints = [, [3, 9], [9, 3], [9, 9], // 화점, [3, 2], [2, 9], [3, 10], [9, 2], [10, 3], [9, 10], [10, 9], // 소목, [6, 3], [6, 9], [9, 6], [6, 6] // 변 및 천원
+const goodPoints = [, [3, 9], [9, 3], [9, 9],
+, [2, 3], [2, 9], [3, 10], [9, 2], [10, 3], [9, 10], [10, 9],
+, [6, 3], [6, 9], [9, 6], [6, 6]
 ];
 for (const [gr, gc] of goodPoints) {
 if (r === gr && c === gc) return 36;
@@ -578,7 +563,7 @@ function isTrueEye(b, r, c, color) {
 for (const [nr, nc] of getNeighbors(r, c)) {
 if (b[nr][nc] !== color) return false;
 }
-const diags = [[-1,-1],[-1,1],[1,-1],[1,1]];
+const diags = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
 let friendlyDiags = 0;
 let totalDiags = 0;
 for (const [dr, dc] of diags) {
@@ -622,10 +607,9 @@ else deadStones.delete(key);
 drawBoard();
 }
 function finalizeJapaneseScore() {
-// 사석으로 표시된 돌을 임시로 제거한 바둑판 생성
 const tempBoard = cloneBoard(board);
-let extraBlackCap = 0; // 흑이 따낸 것으로 처리되는 백 사석
-let extraWhiteCap = 0; // 백이 따낸 것으로 처리되는 흑 사석
+let extraBlackCap = 0;
+let extraWhiteCap = 0;
 for (const key of deadStones) {
 const [r, c] = key.split(',').map(Number);
 if (tempBoard[r][c] === WHITE) {
@@ -711,7 +695,6 @@ const btn = document.getElementById('btn-score');
 btn.textContent = '계가 (집 계산)';
 btn.classList.remove('btn-score-active');
 }
-// 내 턴으로 돌아올 때까지 무르기 (보통 2수)
 let steps = (turn === playerColor && history.length >= 2) ? 2 : 1;
 while (steps > 0 && history.length > 0) {
 const prev = history.pop();
@@ -745,7 +728,6 @@ document.getElementById('status-text').textContent = msg;
 // ==========================================
 function drawBoard() {
 ctx.clearRect(0, 0, canvas.width, canvas.height);
-// 격자선 그리기
 ctx.strokeStyle = '#2b2113';
 ctx.lineWidth = 1.2;
 for (let i = 0; i < SIZE; i++) {
@@ -759,14 +741,12 @@ ctx.moveTo(pos, PADDING);
 ctx.lineTo(pos, canvas.height - PADDING);
 ctx.stroke();
 }
-// 화점 그리기
 ctx.fillStyle = '#2b2113';
 for (const [r, c] of STAR_POINTS) {
 ctx.beginPath();
 ctx.arc(PADDING + c * CELL, PADDING + r * CELL, 3.8, 0, Math.PI * 2);
 ctx.fill();
 }
-// 바둑돌 그리기
 for (let r = 0; r < SIZE; r++) {
 for (let c = 0; c < SIZE; c++) {
 if (board[r][c] !== EMPTY) {
@@ -775,14 +755,12 @@ drawStone(r, c, board[r][c], false, isDead);
 }
 }
 }
-// 마우스 호버 미리보기
 if (hoverPos && !gameOver && !scoringMode && turn === playerColor) {
 const [hr, hc] = hoverPos;
 if (board[hr][hc] === EMPTY) {
 drawStone(hr, hc, playerColor, true, false);
 }
 }
-// 마지막 착수점 표시
 if (lastMove && !scoringMode) {
 const [lr, lc] = lastMove;
 const x = PADDING + lc * CELL;
@@ -822,7 +800,6 @@ ctx.fillStyle = grad;
 ctx.beginPath();
 ctx.arc(x, y, radius, 0, Math.PI * 2);
 ctx.fill();
-// 계가 시 사석 X 표시
 if (isDead) {
 ctx.strokeStyle = '#ff3b30';
 ctx.lineWidth = 2.5;
@@ -871,7 +848,7 @@ document.getElementById('btn-pass').addEventListener('click', passTurn);
 document.getElementById('btn-score').addEventListener('click', toggleScoringMode);
 document.getElementById('btn-resign').addEventListener('click', resignGame);
 initGame();
+
 </script>
 </body>
 </html>
-
