@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>13x13 바둑</title>
+<style>
+  :root {
+    --bg-color: #18181f;
+    --panel-color: #24242e;
+    --board-color: #dcb35c;
+    --text-color: #f2f2f5;
+    --sub-text: #a6a6b5;
+    --btn-bg: #363645;
+    --btn-hover: #4b4b60;
+    --accent: #ffd166;
+  }
+  body {
+    margin: 0;
+    padding: 16px;
+    background-color: var(--bg-color);
+    color: var(--text-color);
+    font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    box-sizing: border-box;
+  }
+  header {
+    width: 100%;
+    max-width: 540px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .back-btn {
+    text-decoration: none;
+    background: #c94a4a;
+    color: white;
+    padding: 7px 14px;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: bold;
+    transition: background 0.2s;
+  }
+  .back-btn:hover { background: #a83838; }
+  h1 { margin: 0; font-size: 20px; letter-spacing: -0.5px; }
+
+  /* 대국 설정 바 */
+  .setup-bar {
+    width: 100%;
+    max-width: 540px;
+    background: var(--panel-color);
+    padding: 10px 14px;
+    border-radius: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+    box-sizing: border-box;
+    flex-wrap: wrap;
+    font-size: 13px;
+  }
+  .setup-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  select {
+    background: var(--btn-bg);
+    color: var(--text-color);
+    border: 1px solid #4a4a5e;
+    padding: 6px 10px;
+    border-radius: 5px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .btn-start {
+    background: #2e8b57;
+    font-weight: bold;
+    padding: 6px 14px;
+  }
+  .btn-start:hover { background: #246e45; }
+
+  /* 상태 및 사석 바 */
+  .status-bar {
+    width: 100%;
+    max-width: 540px;
+    background: var(--panel-color);
+    padding: 10px 16px;
+    border-radius: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    box-sizing: border-box;
+    font-size: 14px;
+  }
+  .stone-badge {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    vertical-align: middle;
+    margin-right: 4px;
+  }
+  .badge-black { background: #111; border: 1px solid #666; }
+  .badge-white { background: #fff; border: 1px solid #999; }
+  .turn-indicator { font-weight: bold; color: var(--accent); }
+
+  canvas {
+    background-color: var(--board-color);
+    border-radius: 6px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.55);
+    cursor: pointer;
+    max-width: 100%;
+    height: auto;
+    touch-action: manipulation;
+  }
+
+  /* 하단 메뉴 버튼 */
+  .controls {
+    width: 100%;
+    max-width: 540px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-top: 14px;
+  }
+  button {
+    background: var(--btn-bg);
+    color: var(--text-color);
+    border: none;
+    padding: 10px 8px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  button:hover { background: var(--btn-hover); }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-danger { background: #6e3535; }
+  .btn-danger:hover { background: #8a4242; }
+  .btn-score-active { background: #d97706 !important; color: #fff; font-weight: bold; }
+
+  .hint-text {
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--sub-text);
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <a href="../index.html" class="back-btn">← 돌아가기</a>
+  <h1>13x13 바둑 (일본룰 덤 6.5)</h1>
+  <div style="width: 82px;"></div>
+</header>
+
+<div class="setup-bar">
+  <div class="setup-group">
+    <label for="sel-color">내 돌:</label>
+    <select id="sel-color">
+      <option value="1" selected>흑 (선공)</option>
+      <option value="2">백 (후공 / 덤 6.5)</option>
+    </select>
+  </div>
+  <div class="setup-group">
+    <label for="sel-diff">AI 난이도:</label>
+    <select id="sel-diff">
+      <option value="easy">초급 (입문)</option>
+      <option value="medium" selected>중급 (표준)</option>
+      <option value="hard">고급 (수읽기 강화)</option>
+    </select>
+  </div>
+  <button id="btn-new" class="btn-start">새 대국 시작</button>
+</div>
+
+<div class="status-bar">
+  <div>
+    <span class="stone-badge badge-black"></span>흑 사석: <strong id="black-cap">0</strong>
+    &nbsp;|&nbsp;
+    <span class="stone-badge badge-white"></span>백 사석: <strong id="white-cap">0</strong>
+  </div>
+  <div class="turn-indicator" id="status-text">흑 차례입니다</div>
+</div>
+
+<canvas id="goban" width="540" height="540"></canvas>
+
+<div class="controls">
+  <button id="btn-undo">무르기</button>
+  <button id="btn-pass">한 수 쉼</button>
+  <button id="btn-score">계가 (집 계산)</button>
+  <button id="btn-resign" class="btn-danger">기권</button>
+</div>
+
+<div class="hint-text" id="hint-text">
+  일본식 규칙: 집 + 따낸 사석(죽은 돌 포함) + 백 덤 6.5집으로 승패를 가립니다.
+</div>
+
+<script>
+const SIZE = 13;
+const EMPTY = 0, BLACK = 1, WHITE = 2;
+const KOMI = 6.5; // 일본식 덤 6.5집
+
+const canvas = document.getElementById('goban');
+const ctx = canvas.getContext('2d');
+const PADDING = 30;
+const CELL = (canvas.width - PADDING * 2) / (SIZE - 1);
+
+let board = [];
+let playerColor = BLACK;
+let aiColor = WHITE;
+let difficulty = 'medium';
+let turn = BLACK;
+let captures = { [BLACK]: 0, [WHITE]: 0 };
+let koPoint = null;
+let history = [];
+let passCount = 0;
+let gameOver = false;
+let scoringMode = false;
+let deadStones = new Set(); // 계가 시 사석 지정용 ("r,c")
+let lastMove = null;
+let hoverPos = null;
+let moveNumber = 0;
+
+// 13x13 화점 및 천원 좌표
+const STAR_POINTS = [, [3, 9], [9, 3], [9, 9], [6, 6],
+, [6, 3], [6, 9], [9, 6]
+];
+
+function initGame() {
+  playerColor = parseInt(document.getElementById('sel-color').value, 10);
+  aiColor = playerColor === BLACK ? WHITE : BLACK;
+  difficulty = document.getElementById('sel-diff').value;
+
+  board = Array.from({ length: SIZE }, () => Array(SIZE).fill(EMPTY));
+  turn = BLACK;
+  captures = { [BLACK]: 0, [WHITE]: 0 };
+  koPoint = null;
+  history = [];
+  passCount = 0;
+  gameOver = false;
+  scoringMode = false;
+  deadStones.clear();
+  lastMove = null;
+  moveNumber = 0;
+
+  const scoreBtn = document.getElementById('btn-score');
+  scoreBtn.textContent = '계가 (집 계산)';
+  scoreBtn.classList.remove('btn-score-active');
+  document.getElementById('hint-text').textContent =
+    '일본식 규칙: 집 + 따낸 사석(죽은 돌 포함) + 백 덤 6.5집으로 승패를 가립니다.';
+
+  drawBoard();
+
+  if (turn === aiColor) {
+    updateUI("백(AI) 첫 수 생각 중...");
+    setTimeout(aiTurn, 250);
+  } else {
+    updateUI("흑(나) 차례입니다");
+  }
+}
+
+function cloneBoard(b) {
+  return b.map(row => [...row]);
+}
+
+function getNeighbors(r, c) {
+  const res = [];
+  if (r > 0) res.push([r - 1, c]);
+  if (r < SIZE - 1) res.push([r + 1, c]);
+  if (c > 0) res.push([r, c - 1]);
+  if (c < SIZE - 1) res.push([r, c + 1]);
+  return res;
+}
+
+// 연결된 돌 그룹과 활로(Liberty) 탐색
+function getGroup(b, r, c) {
+  const color = b[r][c];
+  if (color === EMPTY) return { stones: [], liberties: new Set() };
+  const visited = new Set([`${r},${c}`]);
+  const stones = [[r, c]];
+  const liberties = new Set();
+  const queue = [[r, c]];
+
+  while (queue.length > 0) {
+    const [cr, cc] = queue.shift();
+    for (const [nr, nc] of getNeighbors(cr, cc)) {
+      const key = `${nr},${nc}`;
+      if (b[nr][nc] === EMPTY) {
+        liberties.add(key);
+      } else if (b[nr][nc] === color && !visited.has(key)) {
+        visited.add(key);
+        stones.push([nr, nc]);
+        queue.push([nr, nc]);
+      }
+    }
+  }
+  return { stones, liberties };
+}
+
+// 착수 시뮬레이션 및 유효성 검사 (자충수 및 패 금지)
+function tryMove(b, r, c, color, currentKo) {
+  if (b[r][c] !== EMPTY) return null;
+  if (currentKo && currentKo[0] === r && currentKo[1] === c) return null;
+
+  const nextB = cloneBoard(b);
+  nextB[r][c] = color;
+  const opp = color === BLACK ? WHITE : BLACK;
+  let capturedStones = [];
+
+  for (const [nr, nc] of getNeighbors(r, c)) {
+    if (nextB[nr][nc] === opp) {
+      const group = getGroup(nextB, nr, nc);
+      if (group.liberties.size === 0) {
+        for (const [sr, sc] of group.stones) {
+          nextB[sr][sc] = EMPTY;
+          capturedStones.push([sr, sc]);
+        }
+      }
+    }
+  }
+
+  // 자충수 확인
+  const myGroup = getGroup(nextB, r, c);
+  if (myGroup.liberties.size === 0) return null;
+
+  // 패(Ko) 위치 갱신
+  let nextKo = null;
+  if (capturedStones.length === 1 && myGroup.stones.length === 1 && myGroup.liberties.size === 1) {
+    nextKo = capturedStones[0];
+  }
+
+  return { board: nextB, captured: capturedStones.length, nextKo };
+}
+
+function playMove(r, c) {
+  if (gameOver || scoringMode) return false;
+  const res = tryMove(board, r, c, turn, koPoint);
+  if (!res) return false;
+
+  history.push({
+    board: cloneBoard(board),
+    captures: { ...captures },
+    koPoint,
+    lastMove,
+    turn,
+    moveNumber
+  });
+
+  board = res.board;
+  captures[turn] += res.captured;
+  koPoint = res.nextKo;
+  lastMove = [r, c];
+  moveNumber++;
+  passCount = 0;
+
+  turn = turn === BLACK ? WHITE : BLACK;
+  drawBoard();
+
+  if (turn === aiColor) {
+    const aiName = aiColor === BLACK ? "흑(AI)" : "백(AI)";
+    updateUI(`${aiName} 생각 중...`);
+    setTimeout(aiTurn, difficulty === 'hard' ? 180 : 120);
+  } else {
+    const myName = playerColor === BLACK ? "흑(나)" : "백(나)";
+    updateUI(`${myName} 차례입니다`);
+  }
+  return true;
+}
+
+// ==========================================
+// GNU Go 스타일 난이도별 바둑 AI 알고리즘
+// ==========================================
+function aiTurn() {
+  if (gameOver || scoringMode) return;
+  const move = chooseBestMove(aiColor);
+  if (!move) {
+    passTurn();
+    return;
+  }
+  playMove(move[0], move[1]);
+}
+
+function chooseBestMove(color) {
+  const opp = color === BLACK ? WHITE : BLACK;
+  const candidates = [];
+  let totalStones = 0;
+
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      if (board[r][c] !== EMPTY) totalStones++;
+    }
+  }
+
+const influence = computeInfluence(board);
+for (let r = 0; r < SIZE; r++) {
+for (let c = 0; c < SIZE; c++) {
+const sim = tryMove(board, r, c, color, koPoint);
+if (!sim) continue;
+// 내 완전한 집(옥집) 메우기 방지
+if (isTrueEye(board, r, c, color)) continue;
+let score = 0;
+// 1. 포획(따내기) 보너스
+if (sim.captured > 0) {
+score += sim.captured * 145;
+}
+// 2. 전술 평가 (단수 방어 및 공격)
+score += evaluateTactics(board, sim.board, r, c, color, opp);
+// 3. 3x3 로컬 패턴 매칭
+score += evaluateLocalPatterns(board, r, c, color, opp);
+// 4. 초반 포석 (화점/소목/변)
+if (totalStones < 22) {
+score += evaluateOpening(r, c);
+}
+// 5. 세력(Influence) 균형 및 삭감
+const infVal = influence[r][c];
+score += Math.abs(infVal) * 2.4;
+// 6. 변두리(1선/2선) 초반 기피
+const edgeDist = Math.min(r, c, SIZE - 1 - r, SIZE - 1 - c);
+if (edgeDist === 0) score -= 28;
+else if (edgeDist === 1 && totalStones < 28) score -= 12;
+// 난이도별 노이즈(실수율) 적용
+if (difficulty === 'easy') {
+score += (Math.random() - 0.5) * 85;
+} else if (difficulty === 'medium') {
+score += (Math.random() - 0.5) * 18;
+} else {
+score += (Math.random() - 0.5) * 3;
+}
+candidates.push({ r, c, score, simBoard: sim.board, nextKo: sim.nextKo });
+}
+}
+if (candidates.length === 0) return null;
+candidates.sort((a, b) => b.score - a.score);
+// 고급 난이도: 상위 5개 후보 수에 대해 상대의 최선 응수(1-ply 수읽기) 검증
+if (difficulty === 'hard') {
+const topK = candidates.slice(0, 5);
+for (const cand of topK) {
+const oppReplyPenalty = evaluateOpponentBestReply(cand.simBoard, opp, color, cand.nextKo);
+cand.score -= oppReplyPenalty * 0.65;
+}
+topK.sort((a, b) => b.score - a.score);
+if (totalStones > 42 && topK[0].score < -12) return null;
+return [topK[0].r, topK[0].c];
+}
+if (totalStones > 42 && candidates[0].score < -12) return null;
+return [candidates[0].r, candidates[0].c];
+}
+// 고급 난이도용 1수 앞 상대 최선 응수(반격) 평가
+function evaluateOpponentBestReply(simB, opp, me, nextKo) {
+let maxThreat = 0;
+for (let r = 0; r < SIZE; r++) {
+for (let c = 0; c < SIZE; c++) {
+if (simB[r][c] !== EMPTY) continue;
+// 인접한 돌이 있는 곳 주변만 빠르게 수읽기
+let nearStone = false;
+for (const [nr, nc] of getNeighbors(r, c)) {
+if (simB[nr][nc] !== EMPTY) { nearStone = true; break; }
+}
+if (!nearStone) continue;
+const oppSim = tryMove(simB, r, c, opp, nextKo);
+if (!oppSim) continue;
+let threat = oppSim.captured * 140;
+for (const [nr, nc] of getNeighbors(r, c)) {
+if (oppSim.board[nr][nc] === me) {
+const g = getGroup(oppSim.board, nr, nc);
+if (g.liberties.size === 1) threat += 60 + g.stones.length * 18;
+}
+}
+if (threat > maxThreat) maxThreat = threat;
+}
+}
+return maxThreat;
+}
+function evaluateTactics(prevB, nextB, r, c, color, opp) {
+let score = 0;
+const checkedGroups = new Set();
+const myNewGroup = getGroup(nextB, r, c);
+if (myNewGroup.liberties.size === 1) {
+score -= 95 * myNewGroup.stones.length;
+} else if (myNewGroup.liberties.size === 2) {
+score -= 10;
+}
+for (const [nr, nc] of getNeighbors(r, c)) {
+if (prevB[nr][nc] === color) {
+const oldG = getGroup(prevB, nr, nc);
+const key = oldG.stones[0].join(',');
+if (!checkedGroups.has(key)) {
+checkedGroups.add(key);
+if (oldG.liberties.size === 1 && myNewGroup.liberties.size >= 2) {
+score += 115 + oldG.stones.length * 25;
+}
+}
+}
+if (nextB[nr][nc] === opp) {
+const oppG = getGroup(nextB, nr, nc);
+const key = oppG.stones[0].join(',');
+if (!checkedGroups.has(key)) {
+checkedGroups.add(key);
+if (oppG.liberties.size === 1) {
+score += 80 + oppG.stones.length * 22;
+} else if (oppG.liberties.size === 2) {
+score += 20;
+}
+}
+}
+}
+return score;
+}
+function evaluateLocalPatterns(b, r, c, color, opp) {
+let score = 0;
+let myOrtho = 0, oppOrtho = 0;
+let myDiag = 0, oppDiag = 0;
+const orthos = [[-1,0],[1,0],[0,-1],[0,1]];
+const diags = [[-1,-1],[-1,1],[1,-1],[1,1]];
+for (const [dr, dc] of orthos) {
+const nr = r + dr, nc = c + dc;
+if (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE) {
+if (b[nr][nc] === color) myOrtho++;
+else if (b[nr][nc] === opp) oppOrtho++;
+}
+}
+for (const [dr, dc] of diags) {
+const nr = r + dr, nc = c + dc;
+if (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE) {
+if (b[nr][nc] === color) myDiag++;
+else if (b[nr][nc] === opp) oppDiag++;
+}
+}
+if (oppOrtho >= 2 && myDiag >= 1) score += 28; // 끊기
+if (myOrtho === 1 && myDiag >= 1) score += 18; // 호구/연결
+if (myOrtho === 0 && myDiag === 1 && oppOrtho <= 1) score += 16; // 날일자
+if (myOrtho >= 2 && myDiag >= 1) score -= 20; // 빈삼각 억제
+if (oppOrtho === 1 && myOrtho === 1) score += 22; // 젖힘/붙임 대응
+return score;
+}
+function evaluateOpening(r, c) {
+const goodPoints = [, [3, 9], [9, 3], [9, 9], // 화점, [3, 2], [2, 9], [3, 10], [9, 2], [10, 3], [9, 10], [10, 9], // 소목, [6, 3], [6, 9], [9, 6], [6, 6] // 변 및 천원
+];
+for (const [gr, gc] of goodPoints) {
+if (r === gr && c === gc) return 36;
+}
+return 0;
+}
+function computeInfluence(b) {
+let inf = Array.from({ length: SIZE }, (, r) =>
+Array.from({ length: SIZE }, (, c) => {
+if (b[r][c] === WHITE) return 16;
+if (b[r][c] === BLACK) return -16;
+return 0;
+})
+);
+for (let iter = 0; iter < 3; iter++) {
+const nextInf = cloneBoard(inf);
+for (let r = 0; r < SIZE; r++) {
+for (let c = 0; c < SIZE; c++) {
+if (b[r][c] !== EMPTY) continue;
+let sum = 0;
+for (const [nr, nc] of getNeighbors(r, c)) {
+sum += inf[nr][nc];
+}
+nextInf[r][c] = inf[r][c] + sum * 0.25;
+}
+}
+inf = nextInf;
+}
+return inf;
+}
+function isTrueEye(b, r, c, color) {
+for (const [nr, nc] of getNeighbors(r, c)) {
+if (b[nr][nc] !== color) return false;
+}
+const diags = [[-1,-1],[-1,1],[1,-1],[1,1]];
+let friendlyDiags = 0;
+let totalDiags = 0;
+for (const [dr, dc] of diags) {
+const nr = r + dr, nc = c + dc;
+if (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE) {
+totalDiags++;
+if (b[nr][nc] === color) friendlyDiags++;
+}
+}
+if (totalDiags === 4) return friendlyDiags >= 3;
+return friendlyDiags === totalDiags;
+}
+// ==========================================
+// 일본식 계가 (사석 지정 + 집 + 사석 + 덤 6.5)
+// ==========================================
+function toggleScoringMode() {
+if (!scoringMode) {
+scoringMode = true;
+deadStones.clear();
+const btn = document.getElementById('btn-score');
+btn.textContent = '계가 확정 (결과 보기)';
+btn.classList.add('btn-score-active');
+updateUI("계가 모드: 죽은 돌을 클릭한 뒤 [계가 확정]을 누르세요");
+document.getElementById('hint-text').textContent =
+"바둑판 위의 죽은 돌(사석)을 클릭하면 그룹 단위로 표시됩니다. 다시 누르면 해제됩니다.";
+drawBoard();
+} else {
+finalizeJapaneseScore();
+}
+}
+function toggleDeadGroup(r, c) {
+if (board[r][c] === EMPTY) return;
+const group = getGroup(board, r, c);
+const firstKey = ${r},${c};
+const markDead = !deadStones.has(firstKey);
+for (const [sr, sc] of group.stones) {
+const key = ${sr},${sc};
+if (markDead) deadStones.add(key);
+else deadStones.delete(key);
+}
+drawBoard();
+}
+function finalizeJapaneseScore() {
+// 사석으로 표시된 돌을 임시로 제거한 바둑판 생성
+const tempBoard = cloneBoard(board);
+let extraBlackCap = 0; // 흑이 따낸 것으로 처리되는 백 사석
+let extraWhiteCap = 0; // 백이 따낸 것으로 처리되는 흑 사석
+for (const key of deadStones) {
+const [r, c] = key.split(',').map(Number);
+if (tempBoard[r][c] === WHITE) {
+extraBlackCap++;
+tempBoard[r][c] = EMPTY;
+} else if (tempBoard[r][c] === BLACK) {
+extraWhiteCap++;
+tempBoard[r][c] = EMPTY;
+}
+}
+const visited = Array.from({ length: SIZE }, () => Array(SIZE).fill(false));
+let blackTerritory = 0;
+let whiteTerritory = 0;
+for (let r = 0; r < SIZE; r++) {
+for (let c = 0; c < SIZE; c++) {
+if (tempBoard[r][c] === EMPTY && !visited[r][c]) {
+const queue = [[r, c]];
+visited[r][c] = true;
+const region = [[r, c]];
+let touchBlack = false, touchWhite = false;
+while (queue.length > 0) {
+const [cr, cc] = queue.shift();
+for (const [nr, nc] of getNeighbors(cr, cc)) {
+if (tempBoard[nr][nc] === BLACK) touchBlack = true;
+else if (tempBoard[nr][nc] === WHITE) touchWhite = true;
+else if (!visited[nr][nc]) {
+visited[nr][nc] = true;
+region.push([nr, nc]);
+queue.push([nr, nc]);
+}
+}
+}
+if (touchBlack && !touchWhite) blackTerritory += region.length;
+else if (touchWhite && !touchBlack) whiteTerritory += region.length;
+}
+}
+}
+const totalBlackCap = captures[BLACK] + extraBlackCap;
+const totalWhiteCap = captures[WHITE] + extraWhiteCap;
+const blackScore = blackTerritory + totalBlackCap;
+const whiteScore = whiteTerritory + totalWhiteCap + KOMI;
+const diff = Math.abs(blackScore - whiteScore).toFixed(1);
+const winner = blackScore > whiteScore ? 흑 ${diff}집 승 : 백 ${diff}집 승;
+gameOver = true;
+scoringMode = false;
+const btn = document.getElementById('btn-score');
+btn.textContent = '계가 (집 계산)';
+btn.classList.remove('btn-score-active');
+updateUI(대국 종료: ${winner});
+alert(
+[일본식 계가 결과 (덤 ${KOMI}집)]\n\n +
+● 흑: 집 ${blackTerritory} + 사석 ${totalBlackCap} = ${blackScore}집\n +
+○ 백: 집 ${whiteTerritory} + 사석 ${totalWhiteCap} + 덤 ${KOMI} = ${whiteScore}집\n\n +
+판정: ${winner}
+);
+}
+// ==========================================
+// 기본 앱 메뉴 액션 (패스, 무르기, 기권)
+// ==========================================
+function passTurn() {
+if (gameOver || scoringMode) return;
+passCount++;
+const who = turn === BLACK ? "흑" : "백";
+if (passCount >= 2) {
+updateUI("양측 연속 패스 -> 계가 모드로 전환합니다.");
+toggleScoringMode();
+return;
+}
+turn = turn === BLACK ? WHITE : BLACK;
+if (turn === aiColor) {
+updateUI(${who} 패스 -> AI 생각 중...);
+setTimeout(aiTurn, 180);
+} else {
+updateUI(${who} 패스 -> 내 차례입니다);
+}
+}
+function undoMove() {
+if (history.length === 0 || gameOver) return;
+if (scoringMode) {
+scoringMode = false;
+deadStones.clear();
+const btn = document.getElementById('btn-score');
+btn.textContent = '계가 (집 계산)';
+btn.classList.remove('btn-score-active');
+}
+// 내 턴으로 돌아올 때까지 무르기 (보통 2수)
+let steps = (turn === playerColor && history.length >= 2) ? 2 : 1;
+while (steps > 0 && history.length > 0) {
+const prev = history.pop();
+board = prev.board;
+captures = prev.captures;
+koPoint = prev.koPoint;
+lastMove = prev.lastMove;
+turn = prev.turn;
+moveNumber = prev.moveNumber;
+steps--;
+}
+passCount = 0;
+updateUI("무르기 완료. 내 차례입니다");
+drawBoard();
+}
+function resignGame() {
+if (gameOver) return;
+if (!confirm("정말 기권하시겠습니까?")) return;
+gameOver = true;
+scoringMode = false;
+const winner = playerColor === BLACK ? "백(AI) 불계승" : "흑(AI) 불계승";
+updateUI(기권 패배 (${winner}));
+}
+function updateUI(msg) {
+document.getElementById('black-cap').textContent = captures[BLACK];
+document.getElementById('white-cap').textContent = captures[WHITE];
+document.getElementById('status-text').textContent = msg;
+}
+// ==========================================
+// 바둑판 및 바둑돌 캔버스 렌더링
+// ==========================================
+function drawBoard() {
+ctx.clearRect(0, 0, canvas.width, canvas.height);
+// 격자선 그리기
+ctx.strokeStyle = '#2b2113';
+ctx.lineWidth = 1.2;
+for (let i = 0; i < SIZE; i++) {
+const pos = PADDING + i * CELL;
+ctx.beginPath();
+ctx.moveTo(PADDING, pos);
+ctx.lineTo(canvas.width - PADDING, pos);
+ctx.stroke();
+ctx.beginPath();
+ctx.moveTo(pos, PADDING);
+ctx.lineTo(pos, canvas.height - PADDING);
+ctx.stroke();
+}
+// 화점 그리기
+ctx.fillStyle = '#2b2113';
+for (const [r, c] of STAR_POINTS) {
+ctx.beginPath();
+ctx.arc(PADDING + c * CELL, PADDING + r * CELL, 3.8, 0, Math.PI * 2);
+ctx.fill();
+}
+// 바둑돌 그리기
+for (let r = 0; r < SIZE; r++) {
+for (let c = 0; c < SIZE; c++) {
+if (board[r][c] !== EMPTY) {
+const isDead = deadStones.has(${r},${c});
+drawStone(r, c, board[r][c], false, isDead);
+}
+}
+}
+// 마우스 호버 미리보기
+if (hoverPos && !gameOver && !scoringMode && turn === playerColor) {
+const [hr, hc] = hoverPos;
+if (board[hr][hc] === EMPTY) {
+drawStone(hr, hc, playerColor, true, false);
+}
+}
+// 마지막 착수점 표시
+if (lastMove && !scoringMode) {
+const [lr, lc] = lastMove;
+const x = PADDING + lc * CELL;
+const y = PADDING + lr * CELL;
+ctx.strokeStyle = board[lr][lc] === BLACK ? '#ffffff' : '#000000';
+ctx.lineWidth = 2;
+ctx.beginPath();
+ctx.arc(x, y, CELL * 0.18, 0, Math.PI * 2);
+ctx.stroke();
+}
+}
+function drawStone(r, c, color, isGhost, isDead) {
+const x = PADDING + c * CELL;
+const y = PADDING + r * CELL;
+const radius = CELL * 0.45;
+ctx.save();
+if (isGhost) ctx.globalAlpha = 0.45;
+if (isDead) ctx.globalAlpha = 0.4;
+if (!isGhost) {
+ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+ctx.shadowBlur = 4;
+ctx.shadowOffsetX = 2;
+ctx.shadowOffsetY = 2;
+}
+const grad = ctx.createRadialGradient(
+x - radius * 0.3, y - radius * 0.3, radius * 0.1,
+x, y, radius
+);
+if (color === BLACK) {
+grad.addColorStop(0, '#555');
+grad.addColorStop(1, '#111');
+} else {
+grad.addColorStop(0, '#fff');
+grad.addColorStop(1, '#d4d4d4');
+}
+ctx.fillStyle = grad;
+ctx.beginPath();
+ctx.arc(x, y, radius, 0, Math.PI * 2);
+ctx.fill();
+// 계가 시 사석 X 표시
+if (isDead) {
+ctx.strokeStyle = '#ff3b30';
+ctx.lineWidth = 2.5;
+const d = radius * 0.45;
+ctx.beginPath();
+ctx.moveTo(x - d, y - d);
+ctx.lineTo(x + d, y + d);
+ctx.moveTo(x + d, y - d);
+ctx.lineTo(x - d, y + d);
+ctx.stroke();
+}
+ctx.restore();
+}
+function getGridPos(e) {
+const rect = canvas.getBoundingClientRect();
+const scaleX = canvas.width / rect.width;
+const scaleY = canvas.height / rect.height;
+const x = (e.clientX - rect.left) * scaleX;
+const y = (e.clientY - rect.top) * scaleY;
+const c = Math.round((x - PADDING) / CELL);
+const r = Math.round((y - PADDING) / CELL);
+if (r >= 0 && r < SIZE && c >= 0 && c < SIZE) return [r, c];
+return null;
+}
+canvas.addEventListener('mousemove', (e) => {
+hoverPos = getGridPos(e);
+drawBoard();
+});
+canvas.addEventListener('mouseleave', () => {
+hoverPos = null;
+drawBoard();
+});
+canvas.addEventListener('click', (e) => {
+const pos = getGridPos(e);
+if (!pos) return;
+if (scoringMode) {
+toggleDeadGroup(pos[0], pos[1]);
+return;
+}
+if (turn !== playerColor || gameOver) return;
+playMove(pos[0], pos[1]);
+});
+document.getElementById('btn-new').addEventListener('click', initGame);
+document.getElementById('btn-undo').addEventListener('click', undoMove);
+document.getElementById('btn-pass').addEventListener('click', passTurn);
+document.getElementById('btn-score').addEventListener('click', toggleScoringMode);
+document.getElementById('btn-resign').addEventListener('click', resignGame);
+initGame();
+</script>
+</body>
+</html>
+
